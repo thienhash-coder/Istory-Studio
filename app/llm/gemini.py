@@ -52,6 +52,14 @@ class GeminiClient(LLMClient):
             raise ApiError(0, f"Gemini trả về khác thường: {payload}") from exc
 
     @staticmethod
+    def _finish_reason(payload: dict) -> str:
+        """Lý do dừng của chunk (STOP bình thường, MAX_TOKENS là bị cắt)."""
+        try:
+            return payload["candidates"][0].get("finishReason") or ""
+        except (KeyError, IndexError, TypeError):
+            return ""
+
+    @staticmethod
     def _extract_usage(payload: dict) -> tuple[int, int]:
         usage = payload.get("usageMetadata") or {}
         return (int(usage.get("promptTokenCount") or 0),
@@ -84,7 +92,8 @@ class GeminiClient(LLMClient):
                 text=self._extract_text(payload),
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
-                model=self.model)
+                model=self.model,
+                truncated=self._finish_reason(payload) == "MAX_TOKENS")
 
         return await with_retry(call)
 
@@ -100,6 +109,7 @@ class GeminiClient(LLMClient):
                                  "maxOutputTokens": 8192},
         }
         prompt_tokens = completion_tokens = 0
+        finish_reason = ""
         async with make_client(300) as client:
             async with client.stream("POST", url, headers=self._headers(),
                                      json=body) as resp:
@@ -116,11 +126,16 @@ class GeminiClient(LLMClient):
                         continue
                     prompt_tokens, completion_tokens = self._extract_usage(
                         payload)
+                    reason = self._finish_reason(payload)
+                    if reason:
+                        finish_reason = reason
                     try:
                         text = self._extract_text(payload)
                     except ApiError:
                         continue
                     if text:
                         yield {"delta": text}
+        if finish_reason == "MAX_TOKENS":
+            yield {"truncated": True, "finish_reason": finish_reason}
         yield {"usage": {"prompt_tokens": prompt_tokens,
                          "completion_tokens": completion_tokens}}

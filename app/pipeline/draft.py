@@ -27,6 +27,11 @@ SYSTEM_DRAFT = (
     "không thêm tiêu đề ngoài tiêu đề chương đã cho."
 )
 
+_TRUNCATED_WARNING = (
+    "Cảnh báo: chương bị cắt cụt do vượt giới hạn token của model "
+    "(chưa viết hết). Hãy giảm số từ mục tiêu hoặc chia chương nhỏ "
+    "hơn rồi bấm 'Viết chương này' lại.")
+
 
 def count_words(text: str) -> int:
     """Đếm từ theo khoảng trắng (đủ dùng cho tiếng Việt)."""
@@ -40,20 +45,27 @@ def _within_range(word_count: int, target: int) -> bool:
 async def _stream_once(client: LLMClient, system: str, user: str,
                        temperature: float) -> AsyncIterator[dict]:
     """Stream một lần viết, yield các event {"delta": ...} và cuối cùng
-    {"usage": {...}}. Trả về (full_text, prompt_tokens, completion_tokens)
-    qua event {"done": {...}} cuối cùng."""
+    {"usage": {...}}. Trả về (full_text, prompt_tokens, completion_tokens,
+    truncated) qua event {"done": {...}} cuối cùng."""
     full_text = ""
     prompt_tokens = completion_tokens = 0
+    truncated = False
+    finish_reason = ""
     async for event in client.generate_stream(system, user, temperature):
         if "delta" in event:
             full_text += event["delta"]
             yield {"delta": event["delta"]}
+        elif "truncated" in event:
+            truncated = True
+            finish_reason = event.get("finish_reason", "")
         elif "usage" in event:
             prompt_tokens = event["usage"].get("prompt_tokens", 0)
             completion_tokens = event["usage"].get("completion_tokens", 0)
     yield {"done": {"text": full_text,
                     "prompt_tokens": prompt_tokens,
-                    "completion_tokens": completion_tokens}}
+                    "completion_tokens": completion_tokens,
+                    "truncated": truncated,
+                    "finish_reason": finish_reason}}
 
 
 async def draft_chapter_stream(
@@ -75,11 +87,13 @@ async def draft_chapter_stream(
         tom_tat_truoc=tom_tat_truoc or "(chương đầu tiên, chưa có chương trước)")
 
     text = ""
+    truncated = False
     async for event in _stream_once(client, SYSTEM_DRAFT, user, temperature):
         if "delta" in event:
             yield event
         elif "done" in event:
             text = event["done"]["text"]
+            truncated = event["done"].get("truncated", False)
             log_usage(db_path, project_id,
                       f"draft_chuong_{chapter.so_chuong}",
                       client.provider, client.model,
@@ -90,7 +104,10 @@ async def draft_chapter_stream(
     if _within_range(word_count, target_words):
         yield {"done": {"text": text, "word_count": word_count,
                         "target_words": target_words,
-                        "in_range": True, "repaired": False}}
+                        "in_range": True, "repaired": False,
+                        "truncated": truncated}}
+        if truncated:
+            yield {"warning": _TRUNCATED_WARNING}
         return
 
     # Lệch quá ±10%: viết lại một lần, yêu cầu đúng khoảng từ.
@@ -110,6 +127,7 @@ async def draft_chapter_stream(
             yield event
         elif "done" in event:
             text2 = event["done"]["text"]
+            truncated = event["done"].get("truncated", False)
             log_usage(db_path, project_id,
                       f"draft_chuong_{chapter.so_chuong}_sua_do_dai",
                       client.provider, client.model,
@@ -119,4 +137,6 @@ async def draft_chapter_stream(
     yield {"done": {"text": text2, "word_count": word_count2,
                     "target_words": target_words,
                     "in_range": _within_range(word_count2, target_words),
-                    "repaired": True}}
+                    "repaired": True, "truncated": truncated}}
+    if truncated:
+        yield {"warning": _TRUNCATED_WARNING}

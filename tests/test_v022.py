@@ -187,11 +187,145 @@ async def test_bug3_edit_receives_premise() -> None:
     check("prompt edit render đủ biến (kể cả premise)", "{{" not in text)
 
 
+async def test_bug4_truncation_reported() -> None:
+    """Lỗi 4: chương bị cắt cụt do giới hạn token phải được báo rõ."""
+    import httpx  # noqa: E402
+    from app.llm import deepseek as ds_mod  # noqa: E402
+    from app.llm import gemini as gm_mod  # noqa: E402
+    from app.llm.base import LLMResult, make_client as real_make_client  # noqa: E402
+    from app.pipeline import draft as draft_mod  # noqa: E402
+    from app.pipeline.jsoncall import call_json  # noqa: E402
+
+    # --- Gemini stream: chunk cuối finishReason MAX_TOKENS ---
+    gemini_sse = (
+        'data: {"candidates": [{"content": {"parts": [{"text": "chữ "}]},'
+        ' "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 5,'
+        ' "candidatesTokenCount": 3}}\n'
+        'data: {"candidates": [{"finishReason": "MAX_TOKENS"}],'
+        ' "usageMetadata": {"promptTokenCount": 5,'
+        ' "candidatesTokenCount": 50}}\n'
+    )
+    gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, content=gemini_sse.encode())))
+    try:
+        client = gm_mod.GeminiClient("key-gia", "fake-model", min_interval=0)
+        events = [e async for e in client.generate_stream("sys", "user")]
+        check("Gemini stream báo truncated khi MAX_TOKENS",
+              any(e.get("truncated") for e in events))
+        check("Gemini stream vẫn trả delta trước khi cắt",
+              any(e.get("delta") == "chữ " for e in events))
+        # generate() cũng phải gắn cờ truncated.
+        gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+            transport=httpx.MockTransport(
+                lambda req: httpx.Response(200, json={
+                    "candidates": [{"content": {"parts": [{"text": "{}"}]},
+                                    "finishReason": "MAX_TOKENS"}],
+                    "usageMetadata": {"promptTokenCount": 5,
+                                      "candidatesTokenCount": 50}})))
+        result = await client.generate("sys", "user", expect_json=True)
+        check("Gemini generate gắn cờ truncated khi MAX_TOKENS",
+              result.truncated is True)
+    finally:
+        gm_mod.make_client = real_make_client
+
+    # --- DeepSeek stream: chunk cuối finish_reason "length" ---
+    ds_sse = (
+        'data: {"choices": [{"delta": {"content": "chữ "},'
+        ' "finish_reason": null}]}\n'
+        'data: {"choices": [{"delta": {}, "finish_reason": "length"}],'
+        ' "usage": {"promptTokenCount": 5, "completion_tokens": 50}}\n'
+    )
+    ds_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, content=ds_sse.encode())))
+    try:
+        ds_client = ds_mod.DeepSeekClient("key-gia", "fake-model")
+        events = [e async for e in ds_client.generate_stream("sys", "user")]
+        check("DeepSeek stream báo truncated khi finish_reason=length",
+              any(e.get("truncated") for e in events))
+        ds_mod.make_client = lambda timeout: httpx.AsyncClient(
+            transport=httpx.MockTransport(
+                lambda req: httpx.Response(200, json={
+                    "choices": [{"message": {"content": "{}"},
+                                 "finish_reason": "length"}],
+                    "usage": {"prompt_tokens": 5,
+                              "completion_tokens": 50}})))
+        result = await ds_client.generate("sys", "user", expect_json=True)
+        check("DeepSeek generate gắn cờ truncated khi finish_reason=length",
+              result.truncated is True)
+    finally:
+        ds_mod.make_client = real_make_client
+
+    # --- JSON bị cắt cụt: không tự sửa vô ích, báo rõ ngay ---
+    class TruncatedJsonClient:
+        provider = "fake"
+        model = "fake-model"
+
+        async def generate(self, system, user, expect_json=False,
+                           temperature=0.7):
+            return LLMResult(text='{"logline": "dở dang', truncated=True,
+                             prompt_tokens=5, completion_tokens=50,
+                             model=self.model)
+
+        async def generate_stream(self, system, user, temperature=0.7):
+            yield {"delta": ""}
+            yield {"usage": {"prompt_tokens": 0, "completion_tokens": 0}}
+
+    from app.models import Premise  # noqa: E402
+    try:
+        await call_json(TruncatedJsonClient(), "prompt", Premise,
+                        config.DB_PATH, 1, "buoc_test")
+        check("call_json báo rõ khi JSON bị cắt cụt", False)
+    except ValueError as exc:
+        check("call_json báo rõ khi JSON bị cắt cụt",
+              "cắt cụt" in str(exc), f"({exc})")
+
+    # --- Viết chương: stream bị cắt -> done có cờ truncated + warning ---
+    class TruncatingStreamClient:
+        provider = "fake"
+        model = "fake-model"
+
+        async def generate(self, system, user, expect_json=False,
+                           temperature=0.7):
+            return LLMResult(text="ok", prompt_tokens=5,
+                             completion_tokens=2, model=self.model)
+
+        async def generate_stream(self, system, user, temperature=0.7):
+            text = " ".join(["chữ"] * 55)
+            for i in range(0, len(text), 10):
+                yield {"delta": text[i:i + 10]}
+            yield {"truncated": True, "finish_reason": "MAX_TOKENS"}
+            yield {"usage": {"prompt_tokens": 50, "completion_tokens": 30}}
+
+    from app.models import BeatSheet, ChapterOutlineItem  # noqa: E402
+    premise = Premise(**FAKE_PREMISE)
+    chapter = ChapterOutlineItem(**FAKE_OUTLINE["chapters"][0])
+    sheet = BeatSheet(chuong=1, tieu_de_chuong="Tiếng gáy lúc rạng sáng",
+                      canh=[{"so_canh": i, "tieu_de": f"Cảnh {i}",
+                             "muc_tieu": f"Mục tiêu {i}",
+                             "dien_bien": f"Diễn biến cảnh {i}.",
+                             "nhan_vat": ["Gô", "Vàng"]}
+                            for i in range(1, 6)])
+    events = []
+    async for event in draft_mod.draft_chapter_stream(
+            TruncatingStreamClient(), config.DB_PATH, 1, premise, chapter,
+            sheet, target_words=60):
+        events.append(event)
+    done = [e["done"] for e in events if "done" in e][0]
+    check("draft done gắn cờ truncated khi stream bị cắt",
+          done.get("truncated") is True)
+    warnings = [e["warning"] for e in events if "warning" in e]
+    check("draft yield cảnh báo cắt cụt cho UI",
+          len(warnings) == 1 and "cắt cụt" in warnings[0])
+
+
 async def main() -> None:
     test_bug0_env_fallback()
     await test_bug1_apply_edit_keeps_memory()
     test_bug2_resolved_thread_not_open()
     await test_bug3_edit_receives_premise()
+    await test_bug4_truncation_reported()
     print("\nTất cả test v0.2.2 đều đạt.")
 
 

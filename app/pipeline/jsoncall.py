@@ -52,6 +52,12 @@ async def call_json(client: LLMClient, user_prompt: str, model_cls: type[T],
         log_usage(db_path, project_id, step, client.provider,
                   client.model, result.prompt_tokens,
                   result.completion_tokens)
+        if result.truncated:
+            # Phản hồi bị cắt cụt do vượt giới hạn token: JSON dở dang,
+            # gửi lại cho AI tự sửa cũng sẽ cắt nữa nên báo rõ ngay.
+            raise ValueError(
+                "Phản hồi bị cắt cụt do vượt giới hạn token của model. "
+                "Hãy thử lại, hoặc giảm độ dài yêu cầu rồi gọi lại.")
         try:
             data = json.loads(_extract_json(result.text))
             return model_cls.model_validate(data)

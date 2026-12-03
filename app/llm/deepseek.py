@@ -46,6 +46,8 @@ class DeepSeekClient(LLMClient):
             payload = resp.json()
             try:
                 text = payload["choices"][0]["message"]["content"]
+                finish_reason = payload["choices"][0].get(
+                    "finish_reason") or ""
             except (KeyError, IndexError, TypeError) as exc:
                 raise ApiError(
                     0, f"DeepSeek trả về khác thường: {payload}") from exc
@@ -54,7 +56,8 @@ class DeepSeekClient(LLMClient):
                 text=text or "",
                 prompt_tokens=int(usage.get("prompt_tokens") or 0),
                 completion_tokens=int(usage.get("completion_tokens") or 0),
-                model=self.model)
+                model=self.model,
+                truncated=finish_reason == "length")
 
         return await with_retry(call)
 
@@ -71,6 +74,7 @@ class DeepSeekClient(LLMClient):
             "stream": True,
         }
         prompt_tokens = completion_tokens = 0
+        finish_reason = ""
         async with make_client(300) as client:
             async with client.stream("POST", url, headers=self._headers(),
                                      json=body) as resp:
@@ -94,11 +98,19 @@ class DeepSeekClient(LLMClient):
                         completion_tokens = int(
                             usage.get("completion_tokens") or 0)
                     try:
-                        delta = (payload["choices"][0]["delta"]
-                                 .get("content") or "")
+                        choice = payload["choices"][0]
+                    except (KeyError, IndexError, TypeError):
+                        continue
+                    reason = choice.get("finish_reason") or ""
+                    if reason:
+                        finish_reason = reason
+                    try:
+                        delta = (choice["delta"].get("content") or "")
                     except (KeyError, IndexError, TypeError):
                         continue
                     if delta:
                         yield {"delta": delta}
+        if finish_reason == "length":
+            yield {"truncated": True, "finish_reason": finish_reason}
         yield {"usage": {"prompt_tokens": prompt_tokens,
                          "completion_tokens": completion_tokens}}

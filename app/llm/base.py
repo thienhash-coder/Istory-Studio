@@ -29,6 +29,9 @@ class LLMResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     model: str = ""
+    # True khi phản hồi bị cắt cụt do vượt giới hạn token của model
+    # (Gemini finishReason=MAX_TOKENS, DeepSeek finish_reason="length").
+    truncated: bool = False
 
 
 # Chỉ lỗi tạm thời mới thử lại (mẫu theo TMP Studio): mạng/timeout, 429,

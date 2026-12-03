@@ -331,6 +331,8 @@ async function writeChapter(number) {
           $("draft-text").scrollTop = $("draft-text").scrollHeight;
         } else if (event.note) {
           $("draft-status").textContent = event.note;
+        } else if (event.warning) {
+          $("draft-status").textContent = event.warning;
         } else if (event.memory) {
           $("draft-status").textContent = `Đã cập nhật bộ nhớ chương ${number}.`;
         } else if (event.memory_error) {
