@@ -11,6 +11,8 @@
 const fs = require("fs");
 const vm = require("vm");
 const src = fs.readFileSync("static/app.js", "utf8");
+const html = fs.readFileSync("static/index.html", "utf8");
+const css = fs.readFileSync("static/style.css", "utf8");
 let failures = 0;
 
 function check(name, cond, detail = "") {
@@ -98,6 +100,8 @@ const FAKE_SETTINGS = {
 // danh sách này để mô phỏng đúng luồng thật — sau khi viết xong chương 1,
 // loadProject thấy chương 1 đã viết nên chuyển tạm sang chương 2.
 let writtenChapters = [];
+// Tóm tắt bộ nhớ trả về khi GET /api/projects/1 (mục 2 đợt v0.3.1).
+let projectSummaries = [];
 const BEATS_SHEET = {
   canh: [{
     so_canh: 1, tieu_de: "Tiếng gáy lúc rạng sáng",
@@ -119,7 +123,8 @@ async function fetchStub(path, opts = {}) {
     return ok([FAKE_PROJECT_SUMMARY]);
   }
   if (path === "/api/projects/1" && method === "GET") {
-    return ok({ ...FAKE_PROJECT_FULL, chapters: writtenChapters });
+    return ok({ ...FAKE_PROJECT_FULL, chapters: writtenChapters,
+                summaries: projectSummaries });
   }
   if (/^\/api\/projects\/1\/chapters\/\d+\/versions$/.test(path)) {
     return ok([]);
@@ -145,7 +150,9 @@ async function fetchStub(path, opts = {}) {
     captured.refreshMemoryCalled = true;
     return ok({ chuong: 1, tom_tat: "Tóm tắt MỚI sau khi sửa tay.",
                 su_kien_chinh: [], trang_thai_nhan_vat: [],
-                tinh_tiet: [] });
+                tinh_tiet: [],
+                mau_thuan_phat_hien: [
+                  "Chương này nói Vàng sợ nước nhưng chương trước Vàng bơi qua sông"] });
   }
   if (path === "/api/projects/1/crosscheck" && method === "POST") {
     captured.crosscheckCalled = true;
@@ -680,6 +687,108 @@ async function testRefreshMemoryStaleLaterWarning() {
         elements["sel-chapter"].value === "1");
 }
 
+const CONTRADICTION =
+  "Chương này nói Vàng sợ nước nhưng chương trước Vàng bơi qua sông";
+
+function testMemoryWarningOnDraft() {
+  // Mục 2 (v0.3.1): viết xong chương mà tóm tắt có mâu thuẫn thì hiện
+  // dòng cảnh báo vàng kèm nội dung mâu thuẫn; tóm tắt không có mâu
+  // thuẫn thì không hiện cảnh báo.
+  const state = { finalText: "" };
+  sandbox.handleDraftEvent(
+    { memory: { chuong: 2, tom_tat: "Vàng bơi qua sông cứu Gô.",
+                mau_thuan_phat_hien: [CONTRADICTION] } },
+    2, state);
+  check("viết xong chương có mâu thuẫn thì hiện cảnh báo vàng",
+        ((elements["memory-warning"] || {}).textContent || "")
+          .includes("Vàng sợ nước"),
+        `(${(elements["memory-warning"] || {}).textContent})`);
+  sandbox.handleDraftEvent(
+    { memory: { chuong: 2, tom_tat: "Vàng bơi qua sông cứu Gô.",
+                mau_thuan_phat_hien: [] } },
+    2, state);
+  check("viết xong chương không có mâu thuẫn thì không hiện cảnh báo",
+        (elements["memory-warning"] || {}).textContent === "",
+        `(${(elements["memory-warning"] || {}).textContent})`);
+  // Ô cảnh báo vàng phải có trong giao diện + có kiểu riêng.
+  check("ô cảnh báo vàng có trong index.html",
+        html.includes('id="memory-warning"')
+          && html.includes("warn-yellow"));
+  check("style.css có kiểu cảnh báo vàng",
+        css.includes("warn-yellow"));
+}
+
+function testRenderMemoryShowsContradictions() {
+  // Mục 2 (v0.3.1): tab Bộ nhớ truyện liệt kê mau_thuan_phat_hien
+  // theo từng chương; tóm tắt cũ không có trường này vẫn hiển thị
+  // bình thường (không lỗi).
+  sandbox.renderMemory([{
+    chuong: 2, tom_tat: "Vàng bơi qua sông cứu Gô.",
+    su_kien_chinh: ["Vàng bơi qua sông"],
+    tinh_tiet: [{ noi_dung: "Bóng cáo", trang_thai: "da_gieo" }],
+    mau_thuan_phat_hien: [CONTRADICTION],
+  }, {
+    chuong: 1, tom_tat: "Gô gáy.",
+    su_kien_chinh: [], tinh_tiet: [],
+  }]);
+  const view = (elements["memory-view"] || {}).innerHTML || "";
+  check("tab bộ nhớ hiển thị mâu thuẫn phát hiện của chương 2",
+        view.includes("Vàng sợ nước") && view.includes("Chương 2"),
+        `(${view.slice(0, 300)})`);
+  check("tab bộ nhớ hiển thị chương cũ không có trường mâu thuẫn",
+        view.includes("Chương 1") && view.includes("Gô gáy"),
+        `(${view.slice(0, 300)})`);
+}
+
+async function testRefreshMemoryShowsWarning() {
+  // Mục 2 (v0.3.1): bấm "Cập nhật lại bộ nhớ" mà tóm tắt mới có mâu
+  // thuẫn thì cũng hiện cảnh báo vàng.
+  writtenChapters = [{
+    number: 1, content: words(200), word_count: 200, version: 1,
+    beats_json: JSON.stringify(BEATS_SHEET),
+  }];
+  projectSummaries = [];
+  const loaded = await loadProjectFresh("Chương 2 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  if (elements["memory-warning"]) elements["memory-warning"].textContent = "";
+  await fireClick("btn-refresh-memory");
+  check("cập nhật lại bộ nhớ có mâu thuẫn thì hiện cảnh báo vàng",
+        ((elements["memory-warning"] || {}).textContent || "")
+          .includes("Vàng sợ nước"),
+        `(${(elements["memory-warning"] || {}).textContent})`);
+}
+
+async function testLoadChapterShowsMemoryWarning() {
+  // Mục 2 (v0.3.1): mở chương có tóm tắt chứa mâu thuẫn thì cảnh báo
+  // vàng hiện; chuyển sang chương khác không có mâu thuẫn thì mất.
+  writtenChapters = [
+    { number: 1, content: words(200), word_count: 200, version: 1,
+      beats_json: JSON.stringify(BEATS_SHEET) },
+    { number: 2, content: words(180, "hai"), word_count: 180,
+      version: 1, beats_json: JSON.stringify(BEATS_SHEET) },
+  ];
+  projectSummaries = [{
+    chuong: 1, tom_tat: "Gô gáy.",
+    su_kien_chinh: [], tinh_tiet: [],
+    mau_thuan_phat_hien: [CONTRADICTION],
+  }];
+  const loaded = await loadProjectFresh("Chương 3 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  check("mở chương 1 có mâu thuẫn thì hiện cảnh báo vàng",
+        ((elements["memory-warning"] || {}).textContent || "")
+          .includes("Vàng sợ nước"),
+        `(${(elements["memory-warning"] || {}).textContent})`);
+  check("tab bộ nhớ liệt kê mâu thuẫn của chương 1",
+        (elements["memory-view"] || {}).innerHTML.includes("Vàng sợ nước"));
+  if (!await switchToChapter(2)) return;
+  check("chuyển sang chương 2 không có mâu thuẫn thì cảnh báo mất",
+        (elements["memory-warning"] || {}).textContent === "",
+        `(${(elements["memory-warning"] || {}).textContent})`);
+  projectSummaries = [];
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
@@ -696,6 +805,10 @@ async function main() {
   await testApplyEditKeepsChapter();
   await testSaveManualButton();
   await testRefreshMemoryStaleLaterWarning();
+  testMemoryWarningOnDraft();
+  testRenderMemoryShowsContradictions();
+  await testRefreshMemoryShowsWarning();
+  await testLoadChapterShowsMemoryWarning();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }

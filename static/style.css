@@ -29,6 +29,9 @@ button.primary { background: #2d2a26; color: #fff; border-color: #2d2a26; }
 button:disabled { opacity: 0.55; cursor: wait; }
 .msg { color: #8a6d1b; font-size: 14px; margin-left: 8px; }
 .msg.warn { color: #b3261e; font-weight: bold; }
+.msg.warn-yellow { background: #fff3cd; color: #664d03; font-weight: bold;
+  padding: 6px 10px; border-radius: 6px; display: block; }
+.msg.warn-yellow:empty { display: none; }
 .hint { color: #666; font-size: 13px; }
 .meta { color: #555; font-size: 13px; }
 .badge { font-size: 12px; color: #2e7d32; font-weight: normal; }

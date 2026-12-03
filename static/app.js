@@ -136,6 +136,11 @@ async function loadChapterView() {
   } else {
     $("draft-warning").textContent = "";
   }
+  // Cảnh báo vàng về mâu thuẫn: lấy từ tóm tắt đã lưu của chương
+  // đang xem (nếu có), chuyển chương khác thì tự xóa.
+  const summary = (p.summaries || [])
+    .find((s) => s.chuong === currentChapter);
+  showMemoryWarning(summary || null);
   $("btn-apply-edit").classList.add("hidden");
   editedText = null;
   filledText = null;
@@ -225,8 +230,23 @@ function renderMemory(summaries) {
         `Sự kiện: ${esc((s.su_kien_chinh || []).join("; "))}<br>` +
         `Tình tiết chưa giải quyết: ${esc((s.tinh_tiet || [])
           .filter((t) => t.trang_thai === "da_gieo")
-          .map((t) => t.noi_dung).join("; ") || "không có")}</div>`).join("")
+          .map((t) => t.noi_dung).join("; ") || "không có")}` +
+        ((s.mau_thuan_phat_hien || []).length
+          ? `<br><b>Mâu thuẫn phát hiện:</b> ${esc(s.mau_thuan_phat_hien.join("; "))}`
+          : "") +
+        `</div>`).join("")
     : "Chưa có chương nào được viết.";
+}
+
+// Hiện/cập nhật dòng cảnh báo vàng về mâu thuẫn của một chương (mục 2
+// đợt v0.3.1): tóm tắt có mau_thuan_phat_hien thì hiện kèm nội dung,
+// không có thì xóa. Dùng sau khi viết xong chương, cập nhật lại bộ
+// nhớ, và khi mở một chương (lấy từ tóm tắt đã lưu của chương đó).
+function showMemoryWarning(summary) {
+  const list = (summary && summary.mau_thuan_phat_hien) || [];
+  $("memory-warning").textContent = list.length
+    ? `Cảnh báo: chương ${summary.chuong} có mâu thuẫn với chương trước: ${list.join("; ")}`
+    : "";
 }
 
 function renderCosts(logs) {
@@ -348,6 +368,10 @@ function handleDraftEvent(event, number, state) {
     $("draft-warning").textContent = event.warning;
   } else if (event.memory) {
     $("draft-status").textContent = `Đã cập nhật bộ nhớ chương ${number}.`;
+    // Tóm tắt có mâu thuẫn với chương trước thì hiện cảnh báo vàng
+    // kèm nội dung (mục 2 đợt v0.3.1). Sự kiện memory đã trả kèm
+    // mau_thuan_phat_hien trong payload (model ChapterSummary).
+    showMemoryWarning(event.memory);
   } else if (event.memory_skipped) {
     $("draft-status").textContent = event.memory_skipped;
   } else if (event.memory_error) {
@@ -391,6 +415,7 @@ async function writeChapter(number) {
   $("draft-meta").textContent = "";
   $("draft-status").textContent = "";
   $("draft-warning").textContent = "";
+  $("memory-warning").textContent = "";
   // Viết lại chương: cảnh báo cũ hết hiệu lực, luồng mới có bị cắt
   // thì sự kiện warning sẽ ghi lại.
   warningForChapter = null;
@@ -559,11 +584,15 @@ $("btn-refresh-memory").addEventListener("click", async () => {
   const btn = $("btn-refresh-memory");
   btn.disabled = true; btn.textContent = "Đang cập nhật bộ nhớ...";
   try {
-    await api(`/api/projects/${currentProject.id}/chapters/${n}/refresh-memory`, "POST");
+    const summary = await api(`/api/projects/${currentProject.id}/chapters/${n}/refresh-memory`, "POST");
     await loadProject(currentProject.id);
     currentChapter = n;
     $("sel-chapter").value = String(n);
     await loadChapterView();
+    // Tóm tắt mới có mâu thuẫn thì hiện cảnh báo vàng (mục 2 đợt
+    // v0.3.1) — loadChapterView đã hiện theo tóm tắt vừa tải, gọi
+    // thêm cho chắc với đúng tóm tắt vừa trả về.
+    showMemoryWarning(summary);
     // Tóm tắt các chương sau dựa trên tóm tắt cũ của chương này nên
     // có thể đã lỗi thời — cảnh báo, KHÔNG tự chạy lại hàng loạt vì
     // mỗi lần chạy tốn một lượt gọi API (mục 1 đợt v0.3.1).
