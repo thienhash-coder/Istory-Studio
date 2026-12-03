@@ -150,8 +150,51 @@ def test_item2_draft_memory_event_has_contradictions() -> None:
           f"({summaries})")
 
 
+def test_item3_only_latest_end_state() -> None:
+    """Mục 3: build_previous_context chỉ in trạng thái cuối chương của
+    chương GẦN NHẤT, nhãn "TRẠNG THÁI HIỆN TẠI (cuối chương N)" — in
+    của mọi chương thì model dễ lẫn trạng thái cũ và hiện tại."""
+    from app.pipeline import memory as memory_mod  # noqa: E402
+
+    summaries = [
+        {"chuong": 1, "tom_tat": "Chương 1.", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [], "tinh_tiet": [],
+         "trang_thai_cuoi_chuong": "Gô ở chuồng, cánh phải bị thương."},
+        {"chuong": 2, "tom_tat": "Chương 2.", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [], "tinh_tiet": [],
+         "trang_thai_cuoi_chuong":
+             "Gô ở hang cáo, cánh đã lành, mặc áo mới."},
+        {"chuong": 3, "tom_tat": "Chương 3.", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [], "tinh_tiet": [],
+         "trang_thai_cuoi_chuong":
+             "Gô ở sân, còn sống, mang theo đèn dầu."},
+    ]
+    context = memory_mod.build_previous_context(summaries)
+    check("trạng thái cuối chương 1 không xuất hiện trong context",
+          "cánh phải bị thương" not in context, f"({context})")
+    check("trạng thái cuối chương 2 không xuất hiện trong context",
+          "cánh đã lành" not in context, f"({context})")
+    check("trạng thái cuối chương gần nhất (3) có trong context",
+          "mang theo đèn dầu" in context, f"({context})")
+    check("nhãn trạng thái hiện tại đúng dạng",
+          "TRẠNG THÁI HIỆN TẠI (cuối chương 3)" in context,
+          f"({context})")
+    check("không còn nhãn cũ 'Trạng thái cuối chương:'",
+          "Trạng thái cuối chương:" not in context, f"({context})")
+    # Tóm tắt, sự kiện, tình tiết của các chương trước vẫn đầy đủ.
+    check("tóm tắt các chương trước vẫn đầy đủ",
+          "Chương 1." in context and "Chương 2." in context
+          and "Chương 3." in context, f"({context})")
+    # Một chương duy nhất: trạng thái của nó là trạng thái hiện tại.
+    single = memory_mod.build_previous_context([summaries[0]])
+    check("một chương duy nhất thì trạng thái của nó là hiện tại",
+          "TRẠNG THÁI HIỆN TẠI (cuối chương 1)" in single
+          and "cánh phải bị thương" in single, f"({single})")
+
+
 def main() -> None:
     test_item2_draft_memory_event_has_contradictions()
+    test_item3_only_latest_end_state()
     print("\nTất cả test v0.3.1 đều đạt.")
 
 

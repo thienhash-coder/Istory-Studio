@@ -73,11 +73,15 @@ def build_previous_context(summaries: list[dict]) -> str:
         if states:
             lines.append("Nhân vật: " + "; ".join(
                 f"{s.get('ten')} ({s.get('trang_thai')})" for s in states))
-        # Trạng thái cuối chương: chương sau viết tiếp phải giữ đúng vị
-        # trí, thương tích, trang bị và ai bị bắt/chết/còn sống.
-        end_state = summary.get("trang_thai_cuoi_chuong") or ""
-        if end_state:
-            lines.append("Trạng thái cuối chương: " + end_state)
+        # Chỉ in trạng thái cuối chương của chương GẦN NHẤT, nhãn
+        # "TRẠNG THÁI HIỆN TẠI": in của mọi chương thì model dễ lẫn
+        # trạng thái cũ và hiện tại (mục 3 đợt v0.3.1).
+        if idx == len(summaries) - 1:
+            end_state = summary.get("trang_thai_cuoi_chuong") or ""
+            if end_state:
+                lines.append(
+                    f"TRẠNG THÁI HIỆN TẠI (cuối chương "
+                    f"{summary.get('chuong')}): {end_state}")
         # Chỉ tóm tắt mới nhất mới có dòng tình tiết chưa giải quyết.
         if idx == len(summaries) - 1 and open_threads:
             lines.append("Tình tiết chưa giải quyết: "
