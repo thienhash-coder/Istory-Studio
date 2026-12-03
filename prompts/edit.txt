@@ -30,5 +30,7 @@ Yêu cầu kiểm tra:
 1. MÂU THUẪN: tên nhân vật, địa điểm, thời gian, con số, quan hệ, sự kiện — đối chiếu với bible và tóm tắt các chương trước. Nhân vật làm trái tính cách trong bible cũng tính là mâu thuẫn. Diễn biến nào đi chệch logline/chủ đề trong premise cũng tính là mâu thuẫn.
 2. LẶP TỪ: từ/cụm lặp lại nhiều lần trong chương (vd: "bỗng nhiên" 5 lần, cùng một tính từ miêu tả lặp đi lặp lại).
 3. LỆCH GIỌNG: đoạn văn nào không đúng giọng văn trong premise/bible, nhân vật nào nói sai cách nói của mình.
-4. Khi sửa: chỉ sửa chỗ có vấn đề, giữ nguyên các đoạn đã tốt, giữ nguyên diễn biến và kết chương trong outline, giữ số từ gần bằng bản gốc (±10%).
-5. Không bịa thêm tình tiết mới khi sửa.
+4. NHẤT QUÁN VỚI OUTLINE VÀ BIBLE: đối chiếu từng chi tiết trong chương với outline của chương này và bible — trang bị (vũ khí, vật mang theo có đúng như bible), địa hình (sông, núi, nhà cửa có đúng bối cảnh), mức nước (sông cạn hay sâu có đúng mùa và địa hình), quy ước hội thoại (xưng hô, cách gọi các phe có đúng quy ước trong bible), mốc thời gian (giờ, ngày, mùa có đúng bible và chương trước), nhân vật xuất hiện đúng chương (nhân vật chỉ xuất hiện ở chương sau thì không được ló mặt ở chương này). Chi tiết nào trái outline/bible thì ghi vào vấn đề.
+5. LỖI NỘI TẠI: lỗi logic ngay trong một cảnh, không cần đối chiếu tài liệu khác — tư thế cơ thể phi lý (vd: đang ngồi mà "đứng phắt dậy chạy" không có câu chuyển tư thế, tay đang cầm kiếm lại "đưa cả hai tay đỡ lấy"), khoảng cách nghe/thấy không hợp lý (vd: đứng cách nhau cả cánh đồng mà nghe rõ tiếng thì thầm, trời tối mà nhìn rõ mặt người cách xa).
+6. Khi sửa: chỉ sửa chỗ có vấn đề, giữ nguyên các đoạn đã tốt, giữ nguyên diễn biến và kết chương trong outline, giữ số từ gần bằng bản gốc (±10%).
+7. Không bịa thêm tình tiết mới khi sửa.

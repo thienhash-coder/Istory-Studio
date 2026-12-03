@@ -398,6 +398,35 @@ def test_item5_draft_priority_rules() -> None:
           and "theo bible" in rendered)
 
 
+def test_item6_edit_extra_checks() -> None:
+    """Mục 6: edit.txt thêm mục kiểm tra nhất quán với outline và
+    bible (trang bị, địa hình, mức nước, quy ước hội thoại, mốc thời
+    gian, nhân vật xuất hiện đúng chương) và lỗi nội tại (tư thế cơ
+    thể, khoảng cách nghe/thấy)."""
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+
+    rendered = render(
+        load_prompt("edit"),
+        premise_json="{}",
+        bible_json="{}",
+        tom_tat_truoc="(chương đầu tiên)",
+        chuong_json="{}",
+        noi_dung_chuong="nội dung chương")
+    check("có mục kiểm tra nhất quán với outline và bible",
+          "nhất quán với outline và bible" in rendered.lower())
+    for item in ("trang bị", "địa hình", "mức nước",
+                 "quy ước hội thoại", "mốc thời gian",
+                 "nhân vật xuất hiện đúng chương"):
+        check(f"kiểm tra nhất quán gồm '{item}'",
+              item in rendered)
+    check("có mục kiểm tra lỗi nội tại",
+          "lỗi nội tại" in rendered.lower())
+    check("lỗi nội tại gồm tư thế cơ thể",
+          "tư thế cơ thể" in rendered)
+    check("lỗi nội tại gồm khoảng cách nghe/thấy",
+          "khoảng cách nghe/thấy" in rendered)
+
+
 def main() -> None:
     test_item1_refresh_memory_endpoint()
     test_item1_refresh_memory_chua_viet()
@@ -407,6 +436,7 @@ def main() -> None:
     test_item3_memory_prompt_asks_new_fields()
     test_item4_memory_rules_threads_only()
     test_item5_draft_priority_rules()
+    test_item6_edit_extra_checks()
     print("\nTất cả test v0.3.0 đều đạt.")
 
 
