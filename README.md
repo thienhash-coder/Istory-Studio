@@ -1,4 +1,4 @@
-# Istory Studio — v0.2.2 (Giai đoạn 2)
+# Istory Studio — v0.2.3 (Giai đoạn 2)
 
 Tool nhận ý tưởng và tạo truyện tiếng Việt bằng pipeline nhiều bước:
 ý tưởng → premise → bible → outline → beat sheet → viết từng chương

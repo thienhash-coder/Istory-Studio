@@ -2,6 +2,50 @@
 
 Mỗi đợt sửa ghi một mục: lỗi gì, sửa ở file nào.
 
+## v0.2.3 — 2026-12-03 (sửa 7 mục theo review của Claude trên v0.2.2)
+
+- Mục 1 — cảnh báo cắt cụt bị sự kiện bộ nhớ ghi đè: tách xử lý sự
+  kiện SSE thành hàm `handleDraftEvent`, cảnh báo hiện ở ô riêng
+  `draft-warning` (sự kiện bộ nhớ chỉ ghi vào `draft-status`), thêm
+  test hành vi thật mô phỏng chuỗi sự kiện warning rồi memory bằng DOM
+  giả thay vì chỉ kiểm tra chuỗi chữ — `static/app.js`,
+  `static/index.html`, `static/style.css`, `tests/test_appjs_checks.js`
+- Mục 2 — chương bị cắt cụt vẫn gọi lại bước sửa độ dài và vẫn tóm tắt
+  vào bộ nhớ: bị cắt thì bỏ qua bước sửa độ dài (chỉ cảnh báo), endpoint
+  draft bỏ qua bước tóm tắt và trả sự kiện `memory_skipped` để UI báo
+  rõ — `app/pipeline/draft.py`, `app/main.py`, `static/app.js`,
+  `tests/test_v023.py`, `tests/test_appjs_checks.js`
+- Mục 3 — giới hạn token cứng 8192/8000 chưa đưa vào cấu hình: thêm
+  `gemini_max_output_tokens` (mặc định 32768, tối đa 65536) và
+  `deepseek_max_tokens` (mặc định 8192, cũng là tối đa) vào config,
+  `.env.example`, có dự phòng TRUYEN_*, kẹp về giới hạn provider, giá
+  trị lỗi thì về mặc định; factory truyền vào client — `app/config.py`,
+  `app/llm/gemini.py`, `app/llm/deepseek.py`, `app/llm/factory.py`,
+  `.env.example`, `tests/test_v023.py`
+- Mục 4 — giãn cách Gemini theo từng client nên không có tác dụng (factory
+  tạo client mới mỗi lần gọi): chuyển thời điểm gọi cuối và khóa chờ lên
+  mức module, dùng chung cho mọi client Gemini; 429 đọc header
+  Retry-After (số giây hoặc ngày HTTP) để chờ đúng thời gian, không có
+  thì giữ 5s/10s/20s — `app/llm/base.py`, `app/llm/gemini.py`,
+  `app/llm/deepseek.py`, `tests/test_v023.py`
+- Mục 5 — apply-edit chặn cả bản người dùng tự sửa tay: thêm cờ
+  `force` cho request apply-edit, server cho lưu khi force=true; giao
+  diện so nội dung ô chương với lúc vừa điền để biết đã sửa tay, gửi
+  force=true, và vẫn hiện nút Áp dụng khi bản sửa AI quá ngắn để người
+  dùng sửa tay rồi áp dụng — `app/main.py`, `static/app.js`,
+  `tests/test_v023.py`, `tests/test_appjs_checks.js`
+- Mục 6 — file .env không bao giờ được nạp: gọi `load_dotenv` ở đầu
+  `app/config.py` (không ghi đè biến môi trường đã có sẵn), nhờ vậy bản
+  dự phòng TRUYEN_* mới có tác dụng với file .env — `app/config.py`,
+  `tests/test_v023.py`
+- Mục 7 — tình tiết chưa giải quyết chỉ khớp khi hai chương ghi giống
+  hệt chữ: chỉ lấy danh sách tình tiết mở từ tóm tắt MỚI NHẤT (prompt
+  bộ nhớ đã bắt AI gộp sẵn), tóm tắt các chương trước vẫn hiện đầy đủ
+  — `app/pipeline/memory.py`, `tests/test_v023.py`
+- Test mới: `tests/test_v023.py` (tái hiện cả 7 mục, chạy offline),
+  mở rộng `tests/test_appjs_checks.js` (DOM giả + fetch giả, mô phỏng
+  hành vi thật của app.js bằng vm).
+
 ## v0.2.2 — 2026-12-03 (sửa 8 lỗi theo review của Claude trên v0.2.1)
 
 - Lỗi 0 — file .env mẫu v0.2 bị bỏ qua lặng lẽ sau khi đổi tên biến
