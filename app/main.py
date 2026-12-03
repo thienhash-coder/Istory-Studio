@@ -436,6 +436,16 @@ def apply_edit(project_id: int, number: int,
     content = req.content.strip()
     if not content:
         raise HTTPException(400, "Bản sửa trống.")
+    # Bản sửa ngắn bất thường so với bản gốc (dưới một nửa) thì không lưu:
+    # thường là AI đã cắt mất nội dung, lưu lại sẽ mất chương.
+    original_words = draft_mod.count_words(saved["content"])
+    revised_words = draft_mod.count_words(content)
+    if original_words >= 20 and revised_words * 2 < original_words:
+        raise HTTPException(
+            400,
+            f"Bản sửa quá ngắn so với bản gốc ({revised_words} từ so với "
+            f"{original_words} từ) — có thể AI đã cắt mất nội dung. Hãy "
+            f"bấm 'Biên tập chương' lại hoặc sửa tay trong ô chương.")
     chapter_id = db.save_chapter(
         None, project_id, number, chapter.tieu_de,
         saved["beats_json"], content, draft_mod.count_words(content))

@@ -320,12 +320,41 @@ async def test_bug4_truncation_reported() -> None:
           len(warnings) == 1 and "cắt cụt" in warnings[0])
 
 
+async def test_bug5_short_revision_rejected() -> None:
+    """Lỗi 5: bản sửa ngắn bất thường không được tự điền/lưu."""
+    from fastapi import HTTPException  # noqa: E402
+    db.init_db(config.DB_PATH)
+    project_id = db.create_project(
+        config.DB_PATH, "Gô và Vàng", "Gà trống bị cáo bắt",
+        "thiếu nhi", "hài hước", "ngan", 200, 3, "fake")
+    db.update_project_json(config.DB_PATH, project_id, "premise_json",
+                           FAKE_PREMISE)
+    db.update_project_json(config.DB_PATH, project_id, "outline_json",
+                           FAKE_OUTLINE)
+    original = " ".join(["chữ"] * 200)
+    db.save_chapter(config.DB_PATH, project_id, 1, "Tiếng gáy lúc rạng sáng",
+                    "{}", original, 200)
+    try:
+        apply_edit(project_id, 1,
+                   ApplyEditRequest(content=" ".join(["sửa"] * 55)))
+        check("apply_edit từ chối bản sửa quá ngắn (55/200 từ)", False)
+    except HTTPException as exc:
+        check("apply_edit từ chối bản sửa quá ngắn (55/200 từ)",
+              exc.status_code == 400 and "quá ngắn" in str(exc.detail),
+              f"({exc.detail})")
+    result = apply_edit(project_id, 1,
+                        ApplyEditRequest(content=" ".join(["sửa"] * 150)))
+    check("apply_edit chấp nhận bản sửa đủ dài (150/200 từ)",
+          result["word_count"] == 150)
+
+
 async def main() -> None:
     test_bug0_env_fallback()
     await test_bug1_apply_edit_keeps_memory()
     test_bug2_resolved_thread_not_open()
     await test_bug3_edit_receives_premise()
     await test_bug4_truncation_reported()
+    await test_bug5_short_revision_rejected()
     print("\nTất cả test v0.2.2 đều đạt.")
 
 

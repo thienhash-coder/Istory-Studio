@@ -387,15 +387,25 @@ $("btn-edit").addEventListener("click", async () => {
   try {
     const report = await api(`/api/projects/${currentProject.id}/chapters/${currentChapter}/edit`, "POST");
     editedText = report.ban_sua;
+    // Bản sửa ngắn bất thường so với bản gốc (dưới một nửa) thì không
+    // tự điền vào ô chương: thường là AI đã cắt mất nội dung.
+    const originalWords = $("draft-text").value.split(/\s+/).filter(Boolean).length;
+    const revisedWords = (report.ban_sua || "").split(/\s+/).filter(Boolean).length;
+    const tooShort = report.van_de.length > 0 && originalWords >= 20
+      && revisedWords * 2 < originalWords;
     $("edit-view").innerHTML =
       `<p><b>${report.van_de.length ? `Tìm thấy ${report.van_de.length} vấn đề:` : "Không tìm thấy vấn đề gì."}</b> ${esc(report.tom_tat_sua)}</p>` +
       report.van_de.map((v) =>
         `<div class="chapter"><b>[${esc(v.loai)}]</b> ${esc(v.mo_ta)}<br>` +
         (v.vi_tri ? `<i>${esc(v.vi_tri)}</i>` : "") + `</div>`).join("") +
-      `<p class="hint">Bản sửa ở bên dưới (đã sửa trong ô chương). Bấm "Áp dụng bản sửa" để lưu thành bản mới.</p>`;
-    if (report.van_de.length) {
+      (tooShort
+        ? `<p class="hint">Bản sửa quá ngắn so với bản gốc (${revisedWords} từ so với ${originalWords} từ) — có thể AI đã cắt mất nội dung nên không tự điền vào ô chương. Hãy bấm "Biên tập chương" lại hoặc sửa tay trong ô chương.</p>`
+        : `<p class="hint">Bản sửa ở bên dưới (đã sửa trong ô chương). Bấm "Áp dụng bản sửa" để lưu thành bản mới.</p>`);
+    if (report.van_de.length && !tooShort) {
       $("draft-text").value = report.ban_sua;
       $("btn-apply-edit").classList.remove("hidden");
+    } else {
+      editedText = null;
     }
   } catch (e) { alert(e.message); }
   finally { btn.disabled = false; btn.textContent = "Biên tập chương"; }
