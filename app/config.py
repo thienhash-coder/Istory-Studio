@@ -76,12 +76,19 @@ def save_settings(patch: dict) -> dict:
 
 
 def _value(name: str, explicit: str | None = None) -> str:
-    """Giá trị cài đặt: explicit > biến môi trường > settings.json."""
+    """Giá trị cài đặt: explicit > biến môi trường > settings.json.
+    Biến môi trường đọc ISTORY_* trước; nếu không có thì đọc TRUYEN_*
+    (tên cũ ở v0.2) làm dự phòng, để file .env viết theo mẫu v0.2 không
+    bị bỏ qua lặng lẽ."""
     if explicit:
         return explicit.strip()
     env_name = ENV_KEYS.get(name)
     if env_name and os.environ.get(env_name):
         return os.environ[env_name].strip()
+    legacy_name = env_name.replace("ISTORY_", "TRUYEN_", 1) \
+        if env_name else None
+    if legacy_name and os.environ.get(legacy_name):
+        return os.environ[legacy_name].strip()
     return load_settings().get(name, DEFAULTS.get(name, ""))
 
 
