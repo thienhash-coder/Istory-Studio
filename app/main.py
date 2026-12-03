@@ -22,6 +22,7 @@ from .llm.factory import get_client
 from .models import BeatSheet, Bible, Outline, Premise
 from .pipeline import beats as beats_mod
 from .pipeline import bible as bible_mod
+from .pipeline import crosscheck as crosscheck_mod
 from .pipeline import draft as draft_mod
 from .pipeline import edit as edit_mod
 from .pipeline import memory as memory_mod
@@ -318,6 +319,25 @@ def save_bible(project_id: int, bible: Bible) -> dict:
     db.update_project_json(None, project_id, "bible_json",
                            bible.model_dump())
     return bible.model_dump()
+
+
+@app.post("/api/projects/{project_id}/crosscheck")
+async def crosscheck_outline_bible(project_id: int) -> dict:
+    """Đối chiếu outline với bible ngay sau khi tạo bible: AI so sánh,
+    trả danh sách mâu thuẫn để người dùng sửa trước khi viết chương."""
+    project = _project_or_404(project_id)
+    premise = _load_premise(project)
+    outline = _load_outline(project)
+    bible = _load_bible(project)
+    if bible is None:
+        raise HTTPException(400, "Chưa tạo bible — bấm 'Tạo bible' trước.")
+    try:
+        client = get_client(project["provider"])
+        report = await crosscheck_mod.run_crosscheck(
+            client, None, project_id, premise, outline, bible)
+    except Exception as exc:  # noqa: BLE001
+        raise _friendly_error(exc) from exc
+    return report.model_dump()
 
 
 # ---------------------------------------------------------------------------

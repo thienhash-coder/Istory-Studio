@@ -109,7 +109,8 @@ const BEATS_SHEET = {
 
 // Báo cáo biên tập mà test đặt trước khi bấm nút biên tập.
 let editReport = null;
-const captured = { applyEditBody: null, refreshMemoryCalled: false };
+const captured = { applyEditBody: null, refreshMemoryCalled: false,
+                    crosscheckCalled: false };
 
 async function fetchStub(path, opts = {}) {
   const method = opts.method || "GET";
@@ -140,6 +141,14 @@ async function fetchStub(path, opts = {}) {
     return ok({ chuong: 1, tom_tat: "Tóm tắt MỚI sau khi sửa tay.",
                 su_kien_chinh: [], trang_thai_nhan_vat: [],
                 tinh_tiet: [] });
+  }
+  if (path === "/api/projects/1/crosscheck" && method === "POST") {
+    captured.crosscheckCalled = true;
+    return ok({ mau_thuan: [{
+      chi_tiet_outline: "Chương 2: Vàng bơi qua sông cứu Gô",
+      chi_tiet_bible: "Vàng sợ nước, không dám xuống sông",
+      mo_ta: "Outline cho Vàng bơi qua sông nhưng bible nói Vàng sợ nước.",
+    }] });
   }
   if (path === "/api/projects/1/chapters/1/beats" && method === "POST") {
     return ok(BEATS_SHEET);
@@ -455,6 +464,28 @@ async function testRefreshMemoryButton() {
         `(${(elements["draft-status"] || {}).textContent})`);
 }
 
+async function testCrosscheckButton() {
+  // Mục 2 (v0.3.0): nút "Đối chiếu outline với bible" gọi đúng
+  // endpoint crosscheck và hiển thị danh sách mâu thuẫn để sửa.
+  writtenChapters = [];
+  elements["sel-project"].value = "1";
+  await fireClick("btn-load");
+  const loaded = await waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Chương 1 chưa viết."),
+    "nạp truyện (đối chiếu outline-bible)");
+  if (!loaded) return;
+  captured.crosscheckCalled = false;
+  await fireClick("btn-crosscheck");
+  check("bấm 'Đối chiếu outline với bible' thì gọi đúng endpoint",
+        captured.crosscheckCalled === true,
+        `(${captured.crosscheckCalled})`);
+  const view = (elements["crosscheck-view"] || {}).innerHTML || "";
+  check("đối chiếu xong hiển thị mâu thuẫn Vàng bơi qua sông",
+        view.includes("bơi qua sông") && view.includes("sợ nước"),
+        `(${view.slice(0, 200)})`);
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
@@ -465,6 +496,7 @@ async function main() {
   await testApplyEditBlockedWhenNothingChanged();
   await testWriteChapterKeepsWarning();
   await testRefreshMemoryButton();
+  await testCrosscheckButton();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }

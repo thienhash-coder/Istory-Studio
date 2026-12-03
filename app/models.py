@@ -93,6 +93,20 @@ class ChapterSummary(BaseModel):
         description="Tình tiết đã gieo/gải quyết, GỘP với các chương trước")
 
 
+class MauThuan(BaseModel):
+    """Một mâu thuẫn giữa outline và bible (bước đối chiếu)."""
+    chi_tiet_outline: str = Field(description="Chi tiết trong outline")
+    chi_tiet_bible: str = Field(
+        description="Chi tiết trong bible trái với outline")
+    mo_ta: str = Field(
+        description="Hai chi tiết mâu thuẫn nhau như thế nào")
+
+
+class CrossCheckReport(BaseModel):
+    """Đối chiếu outline với bible ngay sau khi tạo bible."""
+    mau_thuan: list[MauThuan] = Field(default_factory=list)
+
+
 class EditIssue(BaseModel):
     loai: str = Field(description="mau_thuan | lap_tu | lech_giong | khac")
     mo_ta: str = Field(description="Mô tả vấn đề cụ thể")

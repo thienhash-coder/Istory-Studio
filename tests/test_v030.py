@@ -7,6 +7,7 @@ Chạy:
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -79,6 +80,13 @@ NEW_SUMMARY = {
     "trang_thai_nhan_vat": [{"ten": "Gô", "trang_thai": "Đang lo cho Vàng"}],
     "tinh_tiet": [
         {"noi_dung": "Bóng cáo lướt qua hàng rào", "trang_thai": "da_gieo"}],
+}
+FAKE_CROSSCHECK = {
+    "mau_thuan": [
+        {"chi_tiet_outline": "Chương 2: Vàng bơi qua sông cứu Gô",
+         "chi_tiet_bible": "Vàng sợ nước, không dám xuống sông",
+         "mo_ta": "Outline cho Vàng bơi qua sông nhưng bible nói Vàng sợ nước."},
+    ],
 }
 
 
@@ -171,9 +179,94 @@ def test_item1_refresh_memory_chua_viet() -> None:
               f"({res.json()})")
 
 
+class CrosscheckClient:
+    """Client giả cho mục 2: đối chiếu luôn trả một mâu thuẫn."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    async def generate(self, system, user, expect_json=False,
+                       temperature=0.7):
+        return LLMResult(
+            text=json.dumps(FAKE_CROSSCHECK, ensure_ascii=False),
+            prompt_tokens=10, completion_tokens=10, model=self.model)
+
+    async def generate_stream(self, system, user, temperature=0.7):
+        yield {"usage": {"prompt_tokens": 5, "completion_tokens": 5}}
+
+
+async def test_item2_crosscheck_pipeline() -> None:
+    """Mục 2: run_crosscheck gọi AI so sánh outline với bible, trả về
+    danh sách mâu thuẫn — mỗi mâu thuẫn gồm chi tiết outline trái với
+    chi tiết bible, validate bằng Pydantic."""
+    from app.models import CrossCheckReport, MauThuan  # noqa: E402
+    from app.pipeline import crosscheck as crosscheck_mod  # noqa: E402
+    from app.models import Bible, Outline, Premise  # noqa: E402
+
+    db.init_db(config.DB_PATH)
+    project_id = db.create_project(
+        config.DB_PATH, "Gô và Vàng", "Gà trống bị cáo bắt",
+        "thiếu nhi", "hài hước", "ngan", 200, 3, "fake")
+    premise = Premise.model_validate(FAKE_PREMISE)
+    outline = Outline.model_validate(FAKE_OUTLINE)
+    bible = Bible.model_validate(FAKE_BIBLE)
+    report = await crosscheck_mod.run_crosscheck(
+        CrosscheckClient(), config.DB_PATH, project_id, premise, outline,
+        bible)
+    check("crosscheck trả về CrossCheckReport",
+          isinstance(report, CrossCheckReport))
+    check("crosscheck tìm được đúng 1 mâu thuẫn",
+          len(report.mau_thuan) == 1, f"({report.mau_thuan})")
+    mt = report.mau_thuan[0]
+    check("mâu thuẫn có đủ 3 trường outline/bible/mô tả",
+          isinstance(mt, MauThuan)
+          and "bơi qua sông" in mt.chi_tiet_outline
+          and "sợ nước" in mt.chi_tiet_bible
+          and "sợ nước" in mt.mo_ta,
+          f"({mt})")
+
+
+def test_item2_crosscheck_endpoint() -> None:
+    """Mục 2: POST /crosscheck trả danh sách mâu thuẫn; thiếu bible
+    thì báo lỗi rõ ràng."""
+    from fastapi.testclient import TestClient  # noqa: E402
+    from app import main as main_mod  # noqa: E402
+
+    project_id = make_project_with_chapter(" ".join(["chữ"] * 60), None)
+    db.update_project_json(config.DB_PATH, project_id, "bible_json",
+                           FAKE_BIBLE)
+    real_get_client = main_mod.get_client
+    main_mod.get_client = lambda provider: CrosscheckClient()
+    try:
+        with TestClient(main_mod.app) as client:
+            res = client.post(f"/api/projects/{project_id}/crosscheck")
+            check("crosscheck trả 200 + danh sách mâu thuẫn",
+                  res.status_code == 200, f"({res.status_code} {res.text[:200]})")
+            body = res.json()
+            check("endpoint trả đúng mâu thuẫn Vàng bơi qua sông",
+                  len(body.get("mau_thuan", [])) == 1
+                  and "bơi qua sông"
+                  in body["mau_thuan"][0]["chi_tiet_outline"],
+                  f"({body})")
+    finally:
+        main_mod.get_client = real_get_client
+
+    # Thiếu bible thì báo 400 rõ ràng.
+    project_id2 = make_project_with_chapter(" ".join(["chữ"] * 60), None)
+    with TestClient(main_mod.app) as client:
+        res = client.post(f"/api/projects/{project_id2}/crosscheck")
+        check("chưa có bible thì crosscheck báo 400",
+              res.status_code == 400, f"({res.status_code})")
+        check("thông báo lỗi nói rõ chưa tạo bible",
+              "bible" in res.json().get("detail", "").lower(),
+              f"({res.json()})")
+
+
 def main() -> None:
     test_item1_refresh_memory_endpoint()
     test_item1_refresh_memory_chua_viet()
+    asyncio.run(test_item2_crosscheck_pipeline())
+    test_item2_crosscheck_endpoint()
     print("\nTất cả test v0.3.0 đều đạt.")
 
 

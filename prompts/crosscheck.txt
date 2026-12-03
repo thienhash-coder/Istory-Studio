@@ -1,0 +1,27 @@
+Bạn là biên kịch truyện tiếng Việt. Hãy ĐỐI CHIẾU outline với Story Bible vừa lập: tìm mọi chỗ outline viết một đằng, bible quy định một nẻo. Việc này làm NGAY sau khi tạo bible, để sửa trước khi viết chương — chương viết rồi mới phát hiện thì phải viết lại.
+
+Premise:
+{{premise_json}}
+
+Outline toàn truyện:
+{{outline_json}}
+
+Story Bible:
+{{bible_json}}
+
+Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
+{
+  "mau_thuan": [
+    {
+      "chi_tiet_outline": "Chi tiết trong outline, vd: 'Chương 2: Vàng bơi qua sông cứu Gô'",
+      "chi_tiet_bible": "Chi tiết trong bible trái với nó, vd: 'Vàng sợ nước, không dám xuống sông'",
+      "mo_ta": "Hai chi tiết mâu thuẫn nhau như thế nào, vd: 'Outline cho Vàng bơi qua sông nhưng bible nói Vàng sợ nước.'"
+    }
+  ]
+}
+
+Yêu cầu:
+- So sánh từng chương trong outline với nhân vật, bối cảnh, quy tắc thế giới trong bible: tính cách, cách nói, mục tiêu nhân vật; bối cảnh, địa hình, khoảng cách; quy tắc thế giới; trang bị, mốc thời gian, cách xưng hô.
+- Chỉ ghi mâu thuẫn THẬT SỰ: chi tiết A trong outline không thể đồng thời đúng với chi tiết B trong bible. Không ghi "mâu thuẫn" vì diễn đạt khác chữ nhưng cùng một ý.
+- Ghi đúng nguyên văn chi tiết hai bên (tên nhân vật, địa điểm, con số) — không paraphrase.
+- Nếu không có mâu thuẫn nào thì trả "mau_thuan": [].

@@ -304,6 +304,32 @@ $("btn-bible-save").addEventListener("click", async () => {
   } catch (e) { alert(e.message); }
 });
 
+// --- Đối chiếu outline với bible ---
+$("btn-crosscheck").addEventListener("click", async () => {
+  if (!currentProject) return;
+  const btn = $("btn-crosscheck");
+  btn.disabled = true; btn.textContent = "Đang đối chiếu...";
+  try {
+    const report = await api(`/api/projects/${currentProject.id}/crosscheck`, "POST");
+    renderCrosscheck(report);
+  } catch (e) { alert(e.message); }
+  finally { btn.disabled = false; btn.textContent = "Đối chiếu outline với bible"; }
+});
+
+function renderCrosscheck(report) {
+  const view = $("crosscheck-view");
+  const list = report.mau_thuan || [];
+  if (!list.length) {
+    view.innerHTML = "<p><b>Không tìm thấy mâu thuẫn nào.</b> Outline và bible nhất quán, có thể viết chương.</p>";
+    return;
+  }
+  view.innerHTML =
+    `<p><b>Tìm thấy ${list.length} mâu thuẫn — sửa outline/bible rồi chạy đối chiếu lại trước khi viết chương:</b></p>` +
+    list.map((m) =>
+      `<div class="chapter"><b>Outline:</b> ${esc(m.chi_tiet_outline)}<br>` +
+      `<b>Bible:</b> ${esc(m.chi_tiet_bible)}<br>${esc(m.mo_ta)}</div>`).join("");
+}
+
 // --- Beats + viết chương (streaming) ---
 // Xử lý một sự kiện SSE khi viết chương. Tách riêng thành hàm để test
 // được hành vi (không chỉ kiểm tra chuỗi chữ trong file). Cảnh báo cắt
