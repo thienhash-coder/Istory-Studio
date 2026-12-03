@@ -25,7 +25,7 @@ class DeepSeekClient(LLMClient):
                  max_tokens: int | None = None):
         super().__init__(api_key, model)
         # Không truyền thì giữ 8000 như trước; factory luôn truyền giá
-        # trị từ config (mặc định 8192, cũng là tối đa DeepSeek cho phép).
+        # trị từ config (mặc định 32768, tối đa DeepSeek cho phép 384000).
         self.max_tokens = max_tokens or 8000
 
     def _headers(self) -> dict:

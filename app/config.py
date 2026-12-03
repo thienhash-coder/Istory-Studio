@@ -36,7 +36,7 @@ DEFAULTS = {
     "gemini_model": "gemini-3.5-flash-lite",
     "deepseek_model": "deepseek-flash",
     "gemini_max_output_tokens": "32768",
-    "deepseek_max_tokens": "8192",
+    "deepseek_max_tokens": "32768",
     "temperature": "0.7",
     "host": "127.0.0.1",
     "port": "8000",
@@ -56,8 +56,9 @@ ENV_KEYS = {
 }
 
 # Giới hạn output tối đa mỗi provider cho phép (Gemini Flash-Lite 65536,
-# DeepSeek 8192). Giá trị cấu hình vượt quá sẽ bị kẹp về mức này.
-MAX_OUTPUT_TOKENS = {"gemini": 65536, "deepseek": 8192}
+# DeepSeek 384000 — tài liệu chính thức của DeepSeek: max_tokens từ 1
+# đến 384K). Giá trị cấu hình vượt quá sẽ bị kẹp về mức này.
+MAX_OUTPUT_TOKENS = {"gemini": 65536, "deepseek": 384000}
 
 PROVIDERS = {
     "gemini": {"label": "Gemini"},

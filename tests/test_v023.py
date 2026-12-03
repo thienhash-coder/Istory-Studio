@@ -199,8 +199,8 @@ def test_item3_max_tokens_config() -> None:
             os.environ.pop(k, None)
         check("mặc định Gemini maxOutputTokens là 32768",
               config.max_output_tokens("gemini") == 32768)
-        check("mặc định DeepSeek max_tokens là 8192",
-              config.max_output_tokens("deepseek") == 8192)
+        check("mặc định DeepSeek max_tokens là 32768",
+              config.max_output_tokens("deepseek") == 32768)
         os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "40000"
         check("ISTORY_GEMINI_MAX_OUTPUT_TOKENS được dùng",
               config.max_output_tokens("gemini") == 40000)
@@ -211,9 +211,9 @@ def test_item3_max_tokens_config() -> None:
         os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "40000"
         check("ISTORY_* ưu tiên hơn TRUYEN_*",
               config.max_output_tokens("gemini") == 40000)
-        os.environ["ISTORY_DEEPSEEK_MAX_TOKENS"] = "99999"
-        check("DeepSeek kẹp về tối đa 8192",
-              config.max_output_tokens("deepseek") == 8192)
+        os.environ["ISTORY_DEEPSEEK_MAX_TOKENS"] = "999999"
+        check("DeepSeek kẹp về tối đa 384000",
+              config.max_output_tokens("deepseek") == 384000)
         os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "999999"
         check("Gemini kẹp về tối đa 65536",
               config.max_output_tokens("gemini") == 65536)

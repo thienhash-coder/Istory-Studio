@@ -162,10 +162,80 @@ async def test_item1_stream_no_wait_on_huge_retry_after() -> None:
         gm_mod._LAST_CALL = 0.0
 
 
+def test_item2_deepseek_max_tokens() -> None:
+    """Mục 2: DeepSeek mặc định 32768, kẹp tối đa 384000 (tài liệu
+    chính thức của DeepSeek: max_tokens từ 1 đến 384K). Gemini giữ
+    nguyên mặc định 32768, tối đa 65536."""
+    keys = ["ISTORY_DEEPSEEK_MAX_TOKENS", "TRUYEN_DEEPSEEK_MAX_TOKENS",
+            "ISTORY_GEMINI_MAX_OUTPUT_TOKENS"]
+    saved = {k: os.environ.get(k) for k in keys}
+    try:
+        for k in keys:
+            os.environ.pop(k, None)
+        check("mặc định DeepSeek max_tokens là 32768",
+              config.max_output_tokens("deepseek") == 32768)
+        os.environ["ISTORY_DEEPSEEK_MAX_TOKENS"] = "999999"
+        check("DeepSeek kẹp về tối đa 384000",
+              config.max_output_tokens("deepseek") == 384000)
+        os.environ["ISTORY_DEEPSEEK_MAX_TOKENS"] = "32000"
+        check("ISTORY_DEEPSEEK_MAX_TOKENS=32000 được dùng (không còn 8192)",
+              config.max_output_tokens("deepseek") == 32000)
+        check("mặc định Gemini maxOutputTokens vẫn 32768",
+              config.max_output_tokens("gemini") == 32768)
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "999999"
+        check("Gemini vẫn kẹp về tối đa 65536",
+              config.max_output_tokens("gemini") == 65536)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def test_item2_env_example() -> None:
+    """Mục 2: .env.example ghi đúng mặc định và tối đa mới của DeepSeek."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, ".env.example"),
+              encoding="utf-8") as f:
+        text = f.read()
+    check(".env.example ghi DeepSeek mặc định 32768",
+          "ISTORY_DEEPSEEK_MAX_TOKENS=32768" in text)
+    check(".env.example ghi DeepSeek tối đa 384000",
+          "384000" in text, f"({text!r})")
+    check(".env.example không còn ghi DeepSeek tối đa 8192",
+          "DeepSeek 8192" not in text)
+
+
+def test_item2_factory_default() -> None:
+    """Mục 2: factory truyền mặc định DeepSeek 32768 vào client."""
+    from app.llm import factory as factory_mod  # noqa: E402
+    keys = ["ISTORY_DEEPSEEK_API_KEY", "ISTORY_DEEPSEEK_MAX_TOKENS",
+            "TRUYEN_DEEPSEEK_MAX_TOKENS"]
+    saved = {k: os.environ.get(k) for k in keys}
+    try:
+        os.environ.pop("ISTORY_DEEPSEEK_MAX_TOKENS", None)
+        os.environ.pop("TRUYEN_DEEPSEEK_MAX_TOKENS", None)
+        os.environ["ISTORY_DEEPSEEK_API_KEY"] = "key-gia"
+        client = factory_mod.get_client("deepseek")
+        check("factory truyền mặc định DeepSeek 32768 vào client",
+              getattr(client, "max_tokens", None) == 32768,
+              f"({getattr(client, 'max_tokens', None)})")
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 async def main() -> None:
     test_item1_retry_after_cap()
     await test_item1_with_retry_no_wait_on_huge_retry_after()
     await test_item1_stream_no_wait_on_huge_retry_after()
+    test_item2_deepseek_max_tokens()
+    test_item2_env_example()
+    test_item2_factory_default()
     print("\nTất cả test v0.2.4 đều đạt.")
 
 
