@@ -32,10 +32,22 @@ async def run_summary(client: LLMClient, db_path: str | None,
 
 
 def build_previous_context(summaries: list[dict]) -> str:
-    """Gộp tóm tắt các chương trước thành một đoạn văn cho prompt viết."""
+    """Gộp tóm tắt các chương trước thành một đoạn văn cho prompt viết.
+
+    Tình tiết đã giải quyết ở một chương sau thì không còn là "chưa giải
+    quyết" nữa, dù tóm tắt chương trước vẫn ghi nó là da_gieo (mỗi tóm
+    tắt được viết tại thời điểm của chương đó). Tình tiết mở trùng nhau
+    ở nhiều chương chỉ liệt kê một lần.
+    """
     if not summaries:
         return ""
+    resolved = set()
+    for summary in summaries:
+        for thread in summary.get("tinh_tiet") or []:
+            if thread.get("trang_thai") == "da_giai_quyet":
+                resolved.add(thread.get("noi_dung"))
     parts = []
+    seen_open: set[str] = set()
     for summary in summaries:
         lines = [f"Chương {summary.get('chuong')}: "
                  f"{summary.get('tom_tat', '')}"]
@@ -46,9 +58,14 @@ def build_previous_context(summaries: list[dict]) -> str:
         if states:
             lines.append("Nhân vật: " + "; ".join(
                 f"{s.get('ten')} ({s.get('trang_thai')})" for s in states))
-        open_threads = [t.get("noi_dung") for t in
-                        (summary.get("tinh_tiet") or [])
-                        if t.get("trang_thai") == "da_gieo"]
+        open_threads = []
+        for thread in summary.get("tinh_tiet") or []:
+            content = thread.get("noi_dung")
+            if (thread.get("trang_thai") == "da_gieo"
+                    and content and content not in resolved
+                    and content not in seen_open):
+                seen_open.add(content)
+                open_threads.append(content)
         if open_threads:
             lines.append("Tình tiết chưa giải quyết: "
                          + "; ".join(open_threads))

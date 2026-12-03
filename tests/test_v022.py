@@ -98,9 +98,47 @@ async def test_bug1_apply_edit_keeps_memory() -> None:
           and summaries[0]["tom_tat"] == FAKE_SUMMARY["tom_tat"])
 
 
+def test_bug2_resolved_thread_not_open() -> None:
+    """Lỗi 2: tình tiết đã giải quyết không được báo là chưa giải quyết."""
+    summaries = [
+        {"chuong": 1, "tom_tat": "Gô gáy, cãi nhau với Vàng.",
+         "su_kien_chinh": [], "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Bóng cáo lướt qua hàng rào",
+                        "trang_thai": "da_gieo"}]},
+        {"chuong": 2, "tom_tat": "Vàng đuổi theo cáo nhưng mất dấu.",
+         "su_kien_chinh": [], "trang_thai_nhan_vat": [],
+         "tinh_tiet": [
+             {"noi_dung": "Bóng cáo lướt qua hàng rào",
+              "trang_thai": "da_giai_quyet"},
+             {"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+              "trang_thai": "da_gieo"}]},
+    ]
+    from app.pipeline import memory as memory_mod  # noqa: E402
+    context = memory_mod.build_previous_context(summaries)
+    check("tình tiết đã giải quyết không còn trong context",
+          "Bóng cáo lướt qua hàng rào" not in context, f"({context!r})")
+    check("tình tiết chưa giải quyết vẫn còn trong context",
+          "Vàng mất dấu cáo ở bờ sông" in context)
+    # Cùng một tình tiết gieo ở 2 chương thì chỉ liệt kê một lần.
+    summaries2 = [
+        {"chuong": 1, "tom_tat": "x", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Chiếc chuông bạc bí ẩn",
+                        "trang_thai": "da_gieo"}]},
+        {"chuong": 2, "tom_tat": "y", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Chiếc chuông bạc bí ẩn",
+                        "trang_thai": "da_gieo"}]},
+    ]
+    context2 = memory_mod.build_previous_context(summaries2)
+    check("tình tiết mở trùng nhau chỉ liệt kê một lần",
+          context2.count("Chiếc chuông bạc bí ẩn") == 1)
+
+
 async def main() -> None:
     test_bug0_env_fallback()
     await test_bug1_apply_edit_keeps_memory()
+    test_bug2_resolved_thread_not_open()
     print("\nTất cả test v0.2.2 đều đạt.")
 
 
