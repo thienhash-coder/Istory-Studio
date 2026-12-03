@@ -2,6 +2,25 @@
 
 Mỗi đợt sửa ghi một mục: lỗi gì, sửa ở file nào.
 
+## v0.2.5 — 2026-12-03 (sửa 2 mục theo review của Claude trên v0.2.4)
+
+- Mục 1 — Hồi quy: cảnh báo cắt cụt bị xóa ngay khi viết xong —
+  `loadChapterView` xóa `#draft-warning` vô điều kiện, mà `writeChapter`
+  sau khi nhận hết luồng lại gọi `loadProject` (chuyển tạm sang chương
+  chưa viết) rồi `loadChapterView` thêm lần nữa, nên dòng cảnh báo đỏ
+  chỉ hiện vài mili giây rồi mất. Sửa: `handleDraftEvent` ghi lại số
+  chương có cảnh báo (`warningForChapter`) và nội dung cảnh báo;
+  `loadChapterView` chỉ hiện cảnh báo khi đang xem đúng chương đó,
+  chuyển sang chương khác thì xóa, quay lại thì hiện lại; `writeChapter`
+  và chuyển truyện khác thì đặt lại. Test mới chạy trọn `writeChapter`
+  với luồng SSE bị cắt cụt (không chỉ gọi thẳng `handleDraftEvent`) —
+  `static/app.js`, `tests/test_appjs_checks.js`
+- Mục 2 — `_friendly_error` thay câu "Hết lượt gọi API, thử lại sau
+  24 giờ" (đã có sẵn thời gian chờ thật từ `retry_delay`) bằng câu cố
+  định "thử lại sau ít phút", dẫn dắt sai người dùng hết quota ngày.
+  Sửa: lỗi 429 mà `exc.message` đã có câu "Hết lượt gọi API" thì dùng
+  luôn câu đó — `app/main.py`, `tests/test_v025.py`
+
 ## v0.2.4 — 2026-12-03 (sửa 5 mục theo review của Claude trên v0.2.3)
 
 - Mục 1 — Retry-After không có chặn trên: server đòi chờ 86400 giây
