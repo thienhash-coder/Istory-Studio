@@ -2,6 +2,46 @@
 
 Mỗi đợt sửa ghi một mục: lỗi gì, sửa ở file nào.
 
+## v0.2.2 — 2026-12-03 (sửa 8 lỗi theo review của Claude trên v0.2.1)
+
+- Lỗi 0 — file .env mẫu v0.2 bị bỏ qua lặng lẽ sau khi đổi tên biến
+  môi trường: `_value()` đọc ISTORY_* trước, không có thì đọc TRUYEN_*
+  làm dự phòng — `app/config.py`, `tests/test_v022.py`
+- Lỗi 1 — "Áp dụng bản sửa" làm chương mất khỏi bộ nhớ: version chương
+  mới không mang theo summary_json, `get_summaries` chỉ đọc bản mới
+  nhất — version mới kế thừa tóm tắt của bản trước — `app/db.py`
+- Lỗi 2 — tình tiết đã giải quyết vẫn bị báo chưa giải quyết:
+  `build_previous_context` chỉ lọc theo từng tóm tắt riêng, tình tiết
+  đã giải quyết ở chương sau vẫn hiện từ tóm tắt chương trước — gom
+  các tình tiết đã giải quyết trước rồi loại khỏi danh sách mở, trùng
+  nhau chỉ liệt kê một lần — `app/pipeline/memory.py`
+- Lỗi 3 — bước biên tập không nhận premise: thêm `{{premise_json}}`
+  vào prompt biên tập (kiểm tra cả chệch logline/chủ đề), thêm tham số
+  `premise` cho `run_edit`, endpoint edit truyền premise đã lưu —
+  `prompts/edit.txt`, `app/pipeline/edit.py`, `app/main.py`
+- Lỗi 4 — chương dài bị cắt cụt mà không báo: kiểm tra finish reason
+  ở cả hai provider (Gemini MAX_TOKENS, DeepSeek length), gắn cờ
+  `truncated` vào `LLMResult`, JSON bị cắt thì báo rõ ngay thay vì tự
+  sửa vô ích, stream bị cắt thì chương vẫn lưu kèm cảnh báo qua SSE
+  hiển thị trên giao diện — `app/llm/base.py`, `app/llm/gemini.py`,
+  `app/llm/deepseek.py`, `app/pipeline/jsoncall.py`,
+  `app/pipeline/draft.py`, `static/app.js`
+- Lỗi 5 — bản sửa ngắn bất thường vẫn được điền vào ô chương: bản sửa
+  dưới một nửa số từ bản gốc thì không tự điền (giao diện) và không
+  lưu (server, lỗi 400 rõ ràng) — `app/main.py`, `static/app.js`
+- Lỗi 6 — streaming không thử lại, thử lại 429 chỉ chờ 1–2 giây: thêm
+  `retry_delay` (429 chờ 5s/10s/20s, lỗi khác 1s/2s/4s), dùng cho cả
+  `with_retry` và `generate_stream` (chỉ thử lại khi chưa có chữ nào,
+  tránh trùng chữ) — `app/llm/base.py`, `app/llm/gemini.py`,
+  `app/llm/deepseek.py`
+- Lỗi 7 — log token DeepSeek khi streaming luôn bằng 0 và tên truyện
+  chưa esc() trong `<option>`: gửi `stream_options.include_usage`
+  khi stream, esc() tiêu đề và thể loại trong danh sách truyện —
+  `app/llm/deepseek.py`, `static/app.js`,
+  `tests/test_appjs_checks.js`
+- Test mới: `tests/test_v022.py` (tái hiện cả 8 lỗi, chạy offline),
+  `tests/test_appjs_checks.js` (kiểm tra app.js bằng node).
+
 ## v0.2.1 — 2026-12-03 (đổi tên tool thành Istory Studio)
 
 - Đổi tên hiển thị "Tool Viết Truyện" thành "Istory Studio":
