@@ -229,6 +229,82 @@ def test_item2_factory_default() -> None:
                 os.environ[k] = v
 
 
+class EmptyThreadsSummaryClient:
+    """Client giả: tóm tắt mới trả tinh_tiet rỗng (AI quên gộp)."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    def __init__(self, summary: dict):
+        self.summary = summary
+
+    async def generate(self, system, user, expect_json=False,
+                       temperature=0.7):
+        from app.llm.base import LLMResult  # noqa: E402
+        return LLMResult(
+            text=json.dumps(self.summary, ensure_ascii=False),
+            prompt_tokens=5, completion_tokens=5, model=self.model)
+
+    async def generate_stream(self, system, user, temperature=0.7):
+        yield {"usage": {"prompt_tokens": 5, "completion_tokens": 5}}
+
+
+async def test_item4_keep_open_threads_when_new_summary_empty() -> None:
+    """Mục 4: tóm tắt mới trả tinh_tiet rỗng thì giữ lại tình tiết
+    da_gieo của bản tóm tắt trước — không để tình tiết chưa giải quyết
+    biến mất vĩnh viễn chỉ vì một lần AI quên gộp."""
+    from app.pipeline import memory as memory_mod  # noqa: E402
+    db.init_db(config.DB_PATH)
+    project_id = db.create_project(
+        config.DB_PATH, "Gô và Vàng", "Gà trống bị cáo bắt",
+        "thiếu nhi", "hài hước", "ngan", 200, 3, "fake")
+    previous = [dict(FAKE_SUMMARY)]
+    empty_summary = {
+        "chuong": 2, "tom_tat": "Vàng đi tìm cáo.",
+        "su_kien_chinh": [], "trang_thai_nhan_vat": [], "tinh_tiet": []}
+    result = await memory_mod.run_summary(
+        EmptyThreadsSummaryClient(empty_summary), config.DB_PATH,
+        project_id, 2, "nội dung chương 2", previous)
+    kept = [t.noi_dung for t in result.tinh_tiet]
+    check("tóm tắt mới rỗng thì giữ lại tình tiết da_gieo của bản trước",
+          kept == ["Bóng cáo lướt qua hàng rào"], f"({kept})")
+    check("tình tiết giữ lại vẫn mang trạng thái da_gieo",
+          all(t.trang_thai == "da_gieo" for t in result.tinh_tiet))
+
+    # Đối chứng: tóm tắt mới có tình tiết thì giữ nguyên của nó.
+    new_summary = {
+        "chuong": 2, "tom_tat": "Vàng mất dấu cáo.",
+        "su_kien_chinh": [], "trang_thai_nhan_vat": [],
+        "tinh_tiet": [{"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+                       "trang_thai": "da_gieo"}]}
+    result2 = await memory_mod.run_summary(
+        EmptyThreadsSummaryClient(new_summary), config.DB_PATH,
+        project_id, 2, "nội dung chương 2", previous)
+    check("tóm tắt mới có tình tiết thì giữ nguyên của nó",
+          [t.noi_dung for t in result2.tinh_tiet]
+          == ["Vàng mất dấu cáo ở bờ sông"],
+          f"({[t.noi_dung for t in result2.tinh_tiet]})")
+
+    # Đối chứng: bản trước không có tóm tắt nào thì kết quả vẫn rỗng.
+    result3 = await memory_mod.run_summary(
+        EmptyThreadsSummaryClient(empty_summary), config.DB_PATH,
+        project_id, 2, "nội dung chương 2", [])
+    check("bản trước không có tóm tắt nào thì kết quả vẫn rỗng",
+          result3.tinh_tiet == [])
+
+    # Đối chứng: bản trước chỉ có tình tiết đã giải quyết thì không
+    # giữ lại (chỉ giữ da_gieo).
+    prev_resolved = [dict(FAKE_SUMMARY, tinh_tiet=[
+        {"noi_dung": "Bí mật trong lá thư đã được tiết lộ",
+         "trang_thai": "da_giai_quyet"}])]
+    result4 = await memory_mod.run_summary(
+        EmptyThreadsSummaryClient(empty_summary), config.DB_PATH,
+        project_id, 2, "nội dung chương 2", prev_resolved)
+    check("tình tiết đã giải quyết ở bản trước không được giữ lại",
+          result4.tinh_tiet == [],
+          f"({[t.noi_dung for t in result4.tinh_tiet]})")
+
+
 async def main() -> None:
     test_item1_retry_after_cap()
     await test_item1_with_retry_no_wait_on_huge_retry_after()
@@ -236,6 +312,7 @@ async def main() -> None:
     test_item2_deepseek_max_tokens()
     test_item2_env_example()
     test_item2_factory_default()
+    await test_item4_keep_open_threads_when_new_summary_empty()
     print("\nTất cả test v0.2.4 đều đạt.")
 
 

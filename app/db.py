@@ -128,7 +128,10 @@ def save_chapter(db_path: str | None, project_id: int, number: int,
     """Lưu chương mới. Viết lại cùng số chương thì tăng version, giữ bản
     cũ (lịch sử phiên bản xem ở giai đoạn giao diện đầy đủ). Version mới
     kế thừa summary_json của bản trước để chương không biến mất khỏi bộ
-    nhớ sau khi viết lại hay áp dụng bản sửa (xem get_summaries)."""
+    nhớ sau khi viết lại hay áp dụng bản sửa (xem get_summaries).
+    Lưu ý: nếu bản viết lại bị cắt cụt thì tóm tắt kế thừa vẫn mô tả
+    bản cũ — chấp nhận được vì giao diện đã hiện cảnh báo cắt cụt và
+    bản cụt không được tóm tắt lại vào bộ nhớ."""
     with connect(db_path) as conn:
         row = conn.execute(
             "SELECT version, summary_json FROM chapters"

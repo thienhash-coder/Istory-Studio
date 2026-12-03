@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 
 from ..llm.base import LLMClient
-from ..models import ChapterSummary
+from ..models import ChapterSummary, TinhTiet
 from .jsoncall import call_json
 from .prompts import load_prompt, render
 
@@ -27,8 +27,20 @@ async def run_summary(client: LLMClient, db_path: str | None,
                                       ensure_ascii=False),
         so_chuong=str(chapter_number),
         noi_dung_chuong=chapter_content)
-    return await call_json(client, user, ChapterSummary, db_path,
-                           project_id, f"memory_chuong_{chapter_number}")
+    summary = await call_json(client, user, ChapterSummary, db_path,
+                              project_id, f"memory_chuong_{chapter_number}")
+    # Nếu AI trả tinh_tiet rỗng thì mọi tình tiết chưa giải quyết biến
+    # mất vĩnh viễn (việc gộp phụ thuộc hoàn toàn vào AI). Giữ lại các
+    # tình tiết da_gieo của bản tóm tắt mới nhất trước đó.
+    if not summary.tinh_tiet and previous_summaries:
+        latest = previous_summaries[-1]
+        kept = [TinhTiet(**t) for t in (latest.get("tinh_tiet") or [])
+                if isinstance(t, dict)
+                and t.get("trang_thai") == "da_gieo"
+                and t.get("noi_dung")]
+        if kept:
+            summary.tinh_tiet = kept
+    return summary
 
 
 def build_previous_context(summaries: list[dict]) -> str:
