@@ -6,6 +6,7 @@ gọi trả về LLMResult kèm số token thật do API báo (dùng để ghi l
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
@@ -41,6 +42,18 @@ class LLMResult:
 # 500/502/503/504. Lỗi key sai (401), model không tồn tại (404), hết tiền
 # (402) thì báo ngay, thử lại cũng vô ích.
 RETRIABLE = {0, 429, 500, 502, 503, 504}
+
+# Chặn trên cho Retry-After: server đòi chờ lâu hơn thì không chờ mà báo
+# lỗi ngay — với key miễn phí hết quota ngày, Retry-After có thể là
+# 86400 giây (cả ngày); chờ đủ thì giao diện đứng im hàng giờ.
+MAX_RETRY_AFTER = 60.0
+
+
+def _format_wait(seconds: float) -> str:
+    """86400 giây -> "24 giờ", 61 giây -> "2 phút" (làm tròn lên)."""
+    if seconds >= 3600:
+        return f"{math.ceil(seconds / 3600)} giờ"
+    return f"{math.ceil(seconds / 60)} phút"
 
 
 def parse_retry_after(headers) -> float | None:
@@ -79,9 +92,17 @@ def retry_delay(status: int, attempt: int,
     Lỗi 429 mà server gửi Retry-After thì chờ đúng số giây đó (thay vì
     tổng cố định). Không có Retry-After: 429 chờ 5s, 10s, 20s — chờ
     1-2s rồi gọi lại thì gần như chắc chắn lại dính 429. Lỗi khác:
-    1s, 2s, 4s như trước.
+    1s, 2s, 4s như trước. Retry-After vượt chặn trên 60 giây thì raise
+    ApiError "hết lượt" ngay, không chờ — cả with_retry lẫn vòng lặp
+    thử lại của stream đều gọi hàm này nên đều được chặn.
     """
     if status == 429 and retry_after is not None:
+        if retry_after > MAX_RETRY_AFTER:
+            raise ApiError(
+                429,
+                "Hết lượt gọi API, thử lại sau "
+                f"{_format_wait(retry_after)}.",
+                retry_after=retry_after)
         return retry_after
     if status == 429:
         return 5 * (2 ** attempt)
