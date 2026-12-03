@@ -188,9 +188,150 @@ def test_item2_no_summary_when_truncated() -> None:
           len(summaries2) == 1 and summaries2[0]["chuong"] == 1)
 
 
+def test_item3_max_tokens_config() -> None:
+    """Mục 3a: max tokens có trong cấu hình, mặc định cao, kẹp đúng giới
+    hạn từng provider, có dự phòng TRUYEN_*."""
+    keys = ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS", "TRUYEN_GEMINI_MAX_OUTPUT_TOKENS",
+            "ISTORY_DEEPSEEK_MAX_TOKENS", "TRUYEN_DEEPSEEK_MAX_TOKENS"]
+    saved = {k: os.environ.get(k) for k in keys}
+    try:
+        for k in keys:
+            os.environ.pop(k, None)
+        check("mặc định Gemini maxOutputTokens là 32768",
+              config.max_output_tokens("gemini") == 32768)
+        check("mặc định DeepSeek max_tokens là 8192",
+              config.max_output_tokens("deepseek") == 8192)
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "40000"
+        check("ISTORY_GEMINI_MAX_OUTPUT_TOKENS được dùng",
+              config.max_output_tokens("gemini") == 40000)
+        os.environ.pop("ISTORY_GEMINI_MAX_OUTPUT_TOKENS", None)
+        os.environ["TRUYEN_GEMINI_MAX_OUTPUT_TOKENS"] = "20000"
+        check("TRUYEN_* làm dự phòng cho max tokens",
+              config.max_output_tokens("gemini") == 20000)
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "40000"
+        check("ISTORY_* ưu tiên hơn TRUYEN_*",
+              config.max_output_tokens("gemini") == 40000)
+        os.environ["ISTORY_DEEPSEEK_MAX_TOKENS"] = "99999"
+        check("DeepSeek kẹp về tối đa 8192",
+              config.max_output_tokens("deepseek") == 8192)
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "999999"
+        check("Gemini kẹp về tối đa 65536",
+              config.max_output_tokens("gemini") == 65536)
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "abc"
+        check("giá trị max tokens lỗi chữ thì về mặc định",
+              config.max_output_tokens("gemini") == 32768)
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "0"
+        check("giá trị max tokens 0 thì về mặc định",
+              config.max_output_tokens("gemini") == 32768)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+async def test_item3_clients_use_configured_max() -> None:
+    """Mục 3b: client gửi đúng max tokens đã cấu hình (cả generate và
+    stream); factory truyền giá trị từ config."""
+    import httpx  # noqa: E402
+    from app.llm import deepseek as ds_mod  # noqa: E402
+    from app.llm import gemini as gm_mod  # noqa: E402
+    from app.llm.base import make_client as real_make_client  # noqa: E402
+
+    # Gemini generate() với max_output_tokens truyền vào.
+    captured: dict = {}
+
+    def gemini_handler(req):
+        captured["body"] = json.loads(req.content.decode())
+        return httpx.Response(200, json={
+            "candidates": [{"content": {"parts": [{"text": "{}"}]},
+                            "finishReason": "STOP"}],
+            "usageMetadata": {"promptTokenCount": 5,
+                              "candidatesTokenCount": 50}})
+
+    gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(gemini_handler))
+    try:
+        client = gm_mod.GeminiClient("key-gia", "fake-model",
+                                     min_interval=0, max_output_tokens=12345)
+        await client.generate("sys", "user", expect_json=True)
+        check("Gemini generate gửi maxOutputTokens đã cấu hình",
+              captured["body"]["generationConfig"]["maxOutputTokens"]
+              == 12345, f"({captured.get('body')})")
+    finally:
+        gm_mod.make_client = real_make_client
+
+    # Gemini stream cũng dùng cùng giới hạn.
+    gm_sse = ('data: {"candidates": [{"content": {"parts": [{"text": "x"}]},'
+              ' "finishReason": "STOP"}], "usageMetadata": '
+              '{"promptTokenCount": 5, "candidatesTokenCount": 3}}\n')
+    gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(200, content=gm_sse.encode())))
+    try:
+        captured.clear()
+        gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+            transport=httpx.MockTransport(
+                lambda req: (captured.__setitem__(
+                    "body", json.loads(req.content.decode())),
+                    httpx.Response(200, content=gm_sse.encode()))[1]))
+        client = gm_mod.GeminiClient("key-gia", "fake-model",
+                                     min_interval=0, max_output_tokens=22222)
+        [e async for e in client.generate_stream("sys", "user")]
+        check("Gemini stream gửi maxOutputTokens đã cấu hình",
+              captured["body"]["generationConfig"]["maxOutputTokens"]
+              == 22222, f"({captured.get('body')})")
+    finally:
+        gm_mod.make_client = real_make_client
+
+    # DeepSeek generate() với max_tokens truyền vào.
+    def ds_handler(req):
+        captured["body"] = json.loads(req.content.decode())
+        return httpx.Response(200, json={
+            "choices": [{"message": {"content": "{}"},
+                         "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 50}})
+
+    ds_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(ds_handler))
+    try:
+        ds_client = ds_mod.DeepSeekClient("key-gia", "fake-model",
+                                          max_tokens=7000)
+        await ds_client.generate("sys", "user", expect_json=True)
+        check("DeepSeek generate gửi max_tokens đã cấu hình",
+              captured["body"]["max_tokens"] == 7000,
+              f"({captured.get('body')})")
+    finally:
+        ds_mod.make_client = real_make_client
+
+    # Factory truyền giá trị từ config vào client.
+    saved_key = os.environ.get("ISTORY_GEMINI_API_KEY")
+    saved_max = os.environ.get("ISTORY_GEMINI_MAX_OUTPUT_TOKENS")
+    try:
+        os.environ["ISTORY_GEMINI_API_KEY"] = "key-gia"
+        os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = "40000"
+        from app.llm import factory as factory_mod  # noqa: E402
+        fclient = factory_mod.get_client("gemini")
+        check("factory truyền maxOutputTokens từ config vào client",
+              getattr(fclient, "max_output_tokens", None) == 40000,
+              f"({getattr(fclient, 'max_output_tokens', None)})")
+    finally:
+        if saved_key is None:
+            os.environ.pop("ISTORY_GEMINI_API_KEY", None)
+        else:
+            os.environ["ISTORY_GEMINI_API_KEY"] = saved_key
+        if saved_max is None:
+            os.environ.pop("ISTORY_GEMINI_MAX_OUTPUT_TOKENS", None)
+        else:
+            os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = saved_max
+
+
 async def main() -> None:
     await test_item2_no_repair_when_truncated()
     test_item2_no_summary_when_truncated()
+    test_item3_max_tokens_config()
+    await test_item3_clients_use_configured_max()
     print("\nTất cả test v0.2.3 đều đạt.")
 
 

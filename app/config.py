@@ -27,6 +27,8 @@ DEFAULTS = {
     "deepseek_api_key": "",
     "gemini_model": "gemini-3.5-flash-lite",
     "deepseek_model": "deepseek-flash",
+    "gemini_max_output_tokens": "32768",
+    "deepseek_max_tokens": "8192",
     "temperature": "0.7",
     "host": "127.0.0.1",
     "port": "8000",
@@ -38,10 +40,16 @@ ENV_KEYS = {
     "deepseek_api_key": "ISTORY_DEEPSEEK_API_KEY",
     "gemini_model": "ISTORY_GEMINI_MODEL",
     "deepseek_model": "ISTORY_DEEPSEEK_MODEL",
+    "gemini_max_output_tokens": "ISTORY_GEMINI_MAX_OUTPUT_TOKENS",
+    "deepseek_max_tokens": "ISTORY_DEEPSEEK_MAX_TOKENS",
     "temperature": "ISTORY_TEMPERATURE",
     "host": "ISTORY_HOST",
     "port": "ISTORY_PORT",
 }
+
+# Giới hạn output tối đa mỗi provider cho phép (Gemini Flash-Lite 65536,
+# DeepSeek 8192). Giá trị cấu hình vượt quá sẽ bị kẹp về mức này.
+MAX_OUTPUT_TOKENS = {"gemini": 65536, "deepseek": 8192}
 
 PROVIDERS = {
     "gemini": {"label": "Gemini"},
@@ -114,6 +122,22 @@ def temperature() -> float:
         return float(_value("temperature") or 0.7)
     except ValueError:
         return 0.7
+
+
+def max_output_tokens(provider: str) -> int:
+    """Giới hạn token đầu ra cho provider. Giá trị lỗi/chưa đặt thì về
+    mặc định; vượt giới hạn provider cho phép thì kẹp lại."""
+    name = {"gemini": "gemini_max_output_tokens",
+            "deepseek": "deepseek_max_tokens"}.get(provider)
+    if not name:
+        return 8192
+    try:
+        value = int(_value(name) or 0)
+    except ValueError:
+        value = 0
+    if value <= 0:
+        value = int(DEFAULTS[name])
+    return max(1, min(value, MAX_OUTPUT_TOKENS[provider]))
 
 
 def has_key(provider: str) -> bool:

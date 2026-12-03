@@ -21,6 +21,13 @@ BASE_URL = "https://api.deepseek.com/v1"
 class DeepSeekClient(LLMClient):
     provider = "deepseek"
 
+    def __init__(self, api_key: str, model: str,
+                 max_tokens: int | None = None):
+        super().__init__(api_key, model)
+        # Không truyền thì giữ 8000 như trước; factory luôn truyền giá
+        # trị từ config (mặc định 8192, cũng là tối đa DeepSeek cho phép).
+        self.max_tokens = max_tokens or 8000
+
     def _headers(self) -> dict:
         return {"Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json"}
@@ -34,7 +41,7 @@ class DeepSeekClient(LLMClient):
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
             "temperature": temperature,
-            "max_tokens": 8000,
+            "max_tokens": self.max_tokens,
         }
         if expect_json:
             body["response_format"] = {"type": "json_object"}
@@ -96,7 +103,7 @@ class DeepSeekClient(LLMClient):
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": user}],
             "temperature": temperature,
-            "max_tokens": 8000,
+            "max_tokens": self.max_tokens,
             "stream": True,
             # Không có stream_options.include_usage thì chunk cuối
             # không kèm usage -> log token khi streaming luôn bằng 0.

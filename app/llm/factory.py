@@ -21,6 +21,8 @@ def get_client(provider: str) -> LLMClient:
             f"Chưa nhập API key cho {label}. Nhập key trong mục Cài đặt"
             f" của tool (key chỉ lưu trên máy của bạn).")
     model = config.model_for(provider)
+    max_tokens = config.max_output_tokens(provider)
     if provider == "gemini":
-        return GeminiClient(api_key, model)
-    return DeepSeekClient(api_key, model)
+        return GeminiClient(api_key, model,
+                            max_output_tokens=max_tokens)
+    return DeepSeekClient(api_key, model, max_tokens=max_tokens)

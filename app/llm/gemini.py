@@ -27,9 +27,13 @@ class GeminiClient(LLMClient):
     provider = "gemini"
 
     def __init__(self, api_key: str, model: str,
-                 min_interval: float = 5.0):
+                 min_interval: float = 5.0,
+                 max_output_tokens: int | None = None):
         super().__init__(api_key, model)
         self.min_interval = min_interval
+        # Không truyền thì giữ 8192 như trước; factory luôn truyền giá
+        # trị từ config (mặc định 32768).
+        self.max_output_tokens = max_output_tokens or 8192
         self._last_call = 0.0
         self._pace_lock = asyncio.Lock()
 
@@ -75,7 +79,7 @@ class GeminiClient(LLMClient):
             "contents": [{"parts": [{"text": user}]}],
             "systemInstruction": {"parts": [{"text": system}]},
             "generationConfig": {"temperature": temperature,
-                                 "maxOutputTokens": 8192},
+                                 "maxOutputTokens": self.max_output_tokens},
         }
         if expect_json:
             body["generationConfig"]["responseMimeType"] = "application/json"
@@ -131,7 +135,7 @@ class GeminiClient(LLMClient):
             "contents": [{"parts": [{"text": user}]}],
             "systemInstruction": {"parts": [{"text": system}]},
             "generationConfig": {"temperature": temperature,
-                                 "maxOutputTokens": 8192},
+                                 "maxOutputTokens": self.max_output_tokens},
         }
         prompt_tokens = completion_tokens = 0
         finish_reason = ""
