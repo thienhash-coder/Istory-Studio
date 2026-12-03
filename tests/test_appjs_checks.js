@@ -109,7 +109,7 @@ const BEATS_SHEET = {
 
 // Báo cáo biên tập mà test đặt trước khi bấm nút biên tập.
 let editReport = null;
-const captured = { applyEditBody: null };
+const captured = { applyEditBody: null, refreshMemoryCalled: false };
 
 async function fetchStub(path, opts = {}) {
   const method = opts.method || "GET";
@@ -133,6 +133,13 @@ async function fetchStub(path, opts = {}) {
     const words = captured.applyEditBody.content
       .split(/\s+/).filter(Boolean).length;
     return ok({ chapter_id: 5, word_count: words });
+  }
+  if (path === "/api/projects/1/chapters/1/refresh-memory"
+      && method === "POST") {
+    captured.refreshMemoryCalled = true;
+    return ok({ chuong: 1, tom_tat: "Tóm tắt MỚI sau khi sửa tay.",
+                su_kien_chinh: [], trang_thai_nhan_vat: [],
+                tinh_tiet: [] });
   }
   if (path === "/api/projects/1/chapters/1/beats" && method === "POST") {
     return ok(BEATS_SHEET);
@@ -426,6 +433,28 @@ async function testWriteChapterKeepsWarning() {
         `(${(elements["draft-warning"] || {}).textContent})`);
 }
 
+async function testRefreshMemoryButton() {
+  // Mục 1 (v0.3.0): nút "Cập nhật lại bộ nhớ" gọi đúng endpoint
+  // refresh-memory của chương đang xem và báo đã cập nhật xong.
+  writtenChapters = [];
+  elements["sel-project"].value = "1";
+  await fireClick("btn-load");
+  const loaded = await waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Chương 1 chưa viết."),
+    "nạp truyện (cập nhật bộ nhớ)");
+  if (!loaded) return;
+  captured.refreshMemoryCalled = false;
+  await fireClick("btn-refresh-memory");
+  check("bấm 'Cập nhật lại bộ nhớ' thì gọi đúng endpoint refresh-memory",
+        captured.refreshMemoryCalled === true,
+        `(${captured.refreshMemoryCalled})`);
+  check("cập nhật bộ nhớ xong thì báo ở ô trạng thái",
+        (elements["draft-status"] || {}).textContent
+          .includes("Đã cập nhật lại bộ nhớ"),
+        `(${(elements["draft-status"] || {}).textContent})`);
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
@@ -435,6 +464,7 @@ async function main() {
   await testApplyEditForce();
   await testApplyEditBlockedWhenNothingChanged();
   await testWriteChapterKeepsWarning();
+  await testRefreshMemoryButton();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }

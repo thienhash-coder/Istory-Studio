@@ -477,6 +477,30 @@ def apply_edit(project_id: int, number: int,
             "word_count": draft_mod.count_words(content)}
 
 
+@app.post("/api/projects/{project_id}/chapters/{number}/refresh-memory")
+async def refresh_chapter_memory(project_id: int, number: int) -> dict:
+    """Cập nhật lại bộ nhớ cho một chương: chạy lại run_summary cho
+    phiên bản mới nhất và ghi đè summary_json. Dùng sau khi người dùng
+    sửa tay nội dung chương hoặc áp dụng bản sửa — khi đó tóm tắt cũ
+    không còn khớp nội dung chương nữa."""
+    project = _project_or_404(project_id)
+    saved = db.get_chapter(None, project_id, number)
+    if not saved or not saved["content"]:
+        raise HTTPException(400, f"Chương {number} chưa được viết.")
+    prev_summaries = [s for s in db.get_summaries(None, project_id)
+                      if s.get("chuong", 0) < number]
+    try:
+        client = get_client(project["provider"])
+        summary = await memory_mod.run_summary(
+            client, None, project_id, number, saved["content"],
+            prev_summaries)
+    except Exception as exc:  # noqa: BLE001
+        raise _friendly_error(exc) from exc
+    db.save_chapter_summary(None, project_id, number,
+                            summary.model_dump())
+    return summary.model_dump()
+
+
 # ---------------------------------------------------------------------------
 # Xuất file
 # ---------------------------------------------------------------------------

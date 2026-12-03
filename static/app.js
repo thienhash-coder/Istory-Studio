@@ -496,6 +496,23 @@ $("btn-apply-edit").addEventListener("click", async () => {
   } catch (e) { alert(e.message); }
 });
 
+// --- Cập nhật lại bộ nhớ ---
+// Dùng sau khi sửa tay nội dung chương hoặc áp dụng bản sửa: tóm tắt cũ
+// không còn khớp nội dung chương nữa, chạy lại tóm tắt cho bản mới nhất.
+$("btn-refresh-memory").addEventListener("click", async () => {
+  if (!currentProject) return;
+  const btn = $("btn-refresh-memory");
+  btn.disabled = true; btn.textContent = "Đang cập nhật bộ nhớ...";
+  try {
+    await api(`/api/projects/${currentProject.id}/chapters/${currentChapter}/refresh-memory`, "POST");
+    $("draft-status").textContent = `Đã cập nhật lại bộ nhớ chương ${currentChapter}.`;
+    await loadProject(currentProject.id);
+    $("sel-chapter").value = String(currentChapter);
+    await loadChapterView();
+  } catch (e) { alert(e.message); }
+  finally { btn.disabled = false; btn.textContent = "Cập nhật lại bộ nhớ"; }
+});
+
 // --- Đổi giọng văn ---
 $("btn-voice").addEventListener("click", async () => {
   if (!currentProject) return;
