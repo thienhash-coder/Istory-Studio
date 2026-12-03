@@ -7,6 +7,15 @@ let editedText = null;
 // khi bản sửa quá ngắn nên không tự điền): so với giá trị này để biết
 // người dùng đã sửa tay hay chưa (xem nút Áp dụng bản sửa).
 let filledText = null;
+// Số chương đang có cảnh báo cắt cụt (null nếu không có) và nội dung
+// cảnh báo đó: loadChapterView chỉ hiện cảnh báo khi đang xem đúng
+// chương bị cắt, chuyển sang chương khác thì xóa, quay lại thì hiện
+// lại. Cần cả hai biến vì writeChapter gọi loadProject (chuyển tạm sang
+// chương chưa viết) rồi mới gọi loadChapterView cho chương vừa viết —
+// chỉ "không xóa khi trùng chương" thì cảnh báo vẫn bị xóa ở bước giữa
+// (hồi quy mục 3 đợt v0.2.4).
+let warningForChapter = null;
+let warningText = "";
 
 const $ = (id) => document.getElementById(id);
 
@@ -70,6 +79,13 @@ $("btn-load").addEventListener("click", () => {
 });
 
 async function loadProject(id) {
+  // Chuyển sang truyện khác thì cảnh báo cắt cụt của truyện cũ hết
+  // hiệu lực. Nạp lại cùng truyện (writeChapter gọi sau khi viết xong)
+  // thì giữ nguyên để loadChapterView còn hiện lại được.
+  if (currentProject && currentProject.id !== id) {
+    warningForChapter = null;
+    warningText = "";
+  }
   const p = await api(`/api/projects/${id}`);
   currentProject = p;
   currentBeats = null;
@@ -113,9 +129,13 @@ async function loadChapterView() {
   const ch = (p.chapters || []).find((c) => c.number === currentChapter);
   $("beats-view").innerHTML = "";
   $("edit-view").innerHTML = "";
-  // Xóa cả cảnh báo cắt cụt của chương trước: chỉ writeChapter xóa
-  // (lúc viết xong) thì chuyển sang chương khác vẫn thấy dòng đỏ cũ.
-  $("draft-warning").textContent = "";
+  // Cảnh báo cắt cụt: chỉ hiện khi đang xem đúng chương bị cắt.
+  // Chuyển sang chương khác thì xóa, quay lại chương đó thì hiện lại.
+  if (currentChapter === warningForChapter) {
+    $("draft-warning").textContent = warningText;
+  } else {
+    $("draft-warning").textContent = "";
+  }
   $("btn-apply-edit").classList.add("hidden");
   editedText = null;
   filledText = null;
@@ -297,6 +317,8 @@ function handleDraftEvent(event, number, state) {
   } else if (event.note) {
     $("draft-status").textContent = event.note;
   } else if (event.warning) {
+    warningForChapter = number;
+    warningText = event.warning;
     $("draft-warning").textContent = event.warning;
   } else if (event.memory) {
     $("draft-status").textContent = `Đã cập nhật bộ nhớ chương ${number}.`;
@@ -343,6 +365,10 @@ async function writeChapter(number) {
   $("draft-meta").textContent = "";
   $("draft-status").textContent = "";
   $("draft-warning").textContent = "";
+  // Viết lại chương: cảnh báo cũ hết hiệu lực, luồng mới có bị cắt
+  // thì sự kiện warning sẽ ghi lại.
+  warningForChapter = null;
+  warningText = "";
   try {
     const res = await fetch(`/api/projects/${currentProject.id}/chapters/${number}/draft`, {
       method: "POST",

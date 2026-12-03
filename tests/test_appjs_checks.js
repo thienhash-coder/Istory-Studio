@@ -94,6 +94,19 @@ const FAKE_SETTINGS = {
   temperature: "0.7", has_key: { gemini: false, deepseek: false },
 };
 
+// Chương đã viết (thay đổi theo từng test): GET /api/projects/1 trả về
+// danh sách này để mô phỏng đúng luồng thật — sau khi viết xong chương 1,
+// loadProject thấy chương 1 đã viết nên chuyển tạm sang chương 2.
+let writtenChapters = [];
+const BEATS_SHEET = {
+  canh: [{
+    so_canh: 1, tieu_de: "Tiếng gáy lúc rạng sáng",
+    muc_tieu: "Giới thiệu Gô và Vàng",
+    dien_bien: "Gô gáy đánh thức cả làng.",
+    nhan_vat: ["Gô", "Vàng"],
+  }],
+};
+
 // Báo cáo biên tập mà test đặt trước khi bấm nút biên tập.
 let editReport = null;
 const captured = { applyEditBody: null };
@@ -105,7 +118,7 @@ async function fetchStub(path, opts = {}) {
     return ok([FAKE_PROJECT_SUMMARY]);
   }
   if (path === "/api/projects/1" && method === "GET") {
-    return ok(FAKE_PROJECT_FULL);
+    return ok({ ...FAKE_PROJECT_FULL, chapters: writtenChapters });
   }
   if (/^\/api\/projects\/1\/chapters\/\d+\/versions$/.test(path)) {
     return ok([]);
@@ -121,6 +134,43 @@ async function fetchStub(path, opts = {}) {
       .split(/\s+/).filter(Boolean).length;
     return ok({ chapter_id: 5, word_count: words });
   }
+  if (path === "/api/projects/1/chapters/1/beats" && method === "POST") {
+    return ok(BEATS_SHEET);
+  }
+  if (path === "/api/projects/1/chapters/1/draft" && method === "POST") {
+    // Luồng SSE thật khi chương bị cắt cụt: delta -> done (truncated)
+    // -> warning -> memory_skipped (xem app/pipeline/draft.py và
+    // app/main.py). Sau khi đọc hết luồng, chương 1 coi như đã lưu.
+    const sse = (obj) => `data: ${JSON.stringify(obj)}\n\n`;
+    const chunks = [
+      sse({ delta: "Mở đầu chương một. " }),
+      sse({ done: { text: "Mở đầu chương một.", word_count: 100,
+                    target_words: 200, in_range: false, repaired: false,
+                    truncated: true } }),
+      sse({ warning: "Cảnh báo: chương bị cắt cụt do vượt giới hạn token." }),
+      sse({ memory_skipped: "Chương bị cắt cụt nên chưa cập nhật bộ nhớ." }),
+    ];
+    let idx = 0;
+    return {
+      ok: true,
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (idx >= chunks.length) {
+              writtenChapters = [{
+                number: 1, content: "Mở đầu chương một.",
+                word_count: 100, version: 1,
+                beats_json: JSON.stringify(BEATS_SHEET),
+              }];
+              return { done: true, value: undefined };
+            }
+            return { done: false,
+                     value: new TextEncoder().encode(chunks[idx++]) };
+          },
+        }),
+      },
+    };
+  }
   return ok({});
 }
 
@@ -130,6 +180,7 @@ const sandbox = {
   fetch: fetchStub,
   console,
   TextDecoder,
+  TextEncoder,
   setTimeout,
   clearTimeout,
   alert: (msg) => { alerts.push(msg); },
@@ -329,6 +380,52 @@ async function testApplyEditBlockedWhenNothingChanged() {
         `(${JSON.stringify(alerts.slice(alertsBefore))})`);
 }
 
+async function testWriteChapterKeepsWarning() {
+  // Mục 1 (v0.2.5, hồi quy mục 3 đợt v0.2.4): chạy TRỌN writeChapter
+  // với luồng SSE bị cắt cụt — cảnh báo đỏ phải còn sau khi viết xong
+  // (writeChapter gọi loadProject rồi loadChapterView, ở v0.2.4 hai lần
+  // gọi này xóa mất cảnh báo chỉ sau vài mili giây), chuyển sang chương
+  // khác thì phải rỗng, quay lại chương đó thì hiện lại.
+  writtenChapters = [];
+  elements["sel-project"].value = "1";
+  await fireClick("btn-load");
+  const loaded = await waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Chương 1 chưa viết."),
+    "nạp truyện (viết chương bị cắt)");
+  if (!loaded) return;
+  const alertsBefore = alerts.length;
+  await fireClick("btn-draft");
+  check("viết chương không báo lỗi (alert)",
+        alerts.length === alertsBefore,
+        `(${JSON.stringify(alerts.slice(alertsBefore))})`);
+  check("sau khi writeChapter kết thúc, cảnh báo cắt cụt vẫn còn",
+        (elements["draft-warning"] || {}).textContent.includes("cắt cụt"),
+        `(${(elements["draft-warning"] || {}).textContent})`);
+  // Chuyển sang chương 2: cảnh báo của chương 1 phải biến mất.
+  elements["sel-chapter"].value = "2";
+  await fireChange("sel-chapter");
+  const switched = await waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Chương 2 chưa viết."),
+    "chuyển sang chương 2 (sau khi viết)");
+  if (!switched) return;
+  check("chuyển sang chương 2 thì ô cảnh báo cắt cụt được xóa",
+        (elements["draft-warning"] || {}).textContent === "",
+        `(${(elements["draft-warning"] || {}).textContent})`);
+  // Quay lại chương 1: cảnh báo hiện lại.
+  elements["sel-chapter"].value = "1";
+  await fireChange("sel-chapter");
+  const back = await waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Đã lưu chương 1"),
+    "quay lại chương 1");
+  if (!back) return;
+  check("quay lại chương 1 thì cảnh báo cắt cụt hiện lại",
+        (elements["draft-warning"] || {}).textContent.includes("cắt cụt"),
+        `(${(elements["draft-warning"] || {}).textContent})`);
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
@@ -337,6 +434,7 @@ async function main() {
   await testDraftWarningClearedOnChapterSwitch();
   await testApplyEditForce();
   await testApplyEditBlockedWhenNothingChanged();
+  await testWriteChapterKeepsWarning();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }
