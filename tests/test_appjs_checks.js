@@ -3,9 +3,10 @@
 // - <option> danh sách truyện phải esc() tiêu đề và thể loại (lỗi 7)
 // - bản sửa quá ngắn không được tự điền (cờ tooShort, lỗi 5)
 // - cảnh báo cắt cụt được hiển thị (event.warning, lỗi 4)
-// - HÀNH VI: cảnh báo cắt cụt không bị sự kiện bộ nhớ ghi đè — mô phỏng
-//   chuỗi sự kiện warning rồi memory trên DOM giả (lỗi B đợt v0.2.2,
-//   mục 1 đợt v0.2.3). Không chỉ kiểm tra chuỗi chữ trong file.
+// - HÀNH VI (DOM giả + fetch giả, nạp thật app.js bằng vm):
+//   * cảnh báo cắt cụt không bị sự kiện bộ nhớ ghi đè — mô phỏng chuỗi
+//     sự kiện warning rồi memory (lỗi B đợt v0.2.2, mục 1 đợt v0.2.3)
+//   * apply-edit gửi force=true khi người dùng tự sửa tay (mục 5)
 // Chạy: node tests/test_appjs_checks.js
 const fs = require("fs");
 const vm = require("vm");
@@ -32,9 +33,15 @@ check("cảnh báo cắt cụt được hiển thị (event.warning)",
 
 // --- DOM giả + fetch giả để nạp app.js và mô phỏng hành vi thật ---
 function makeEl(id) {
+  const classes = new Set();
   const el = {
     id, textContent: "", value: "", innerHTML: "",
-    classList: { add() {}, remove() {}, toggle() {} },
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      toggle: (c) => (classes.has(c) ? classes.delete(c) : classes.add(c)),
+      contains: (c) => classes.has(c),
+    },
     dataset: {}, style: {}, disabled: false,
     scrollTop: 0, scrollHeight: 0,
     _listeners: {},
@@ -54,13 +61,65 @@ const documentStub = {
   createElement: () => makeEl(""),
 };
 
+const FAKE_PROJECT_SUMMARY = {
+  id: 1, title: "Gô và Vàng", genre: "thiếu nhi",
+};
+const FAKE_PROJECT_FULL = {
+  id: 1, title: "Gô và Vàng", genre: "thiếu nhi",
+  length_kind: "ngan", chapters_target: 3, target_words: 200,
+  provider: "gemini", total_cost_usd: 0,
+  premise_json: JSON.stringify({
+    logline: "Gà trống Gô bị cáo bắt đi lúc nửa đêm.",
+    chu_de: "Tình bạn và lòng dũng cảm",
+    giong_van: "hài hước, ấm áp", ngoi_ke: "ngôi thứ ba",
+    tom_tat: "Gô kiêu ngạo, Vàng lười biếng. Cáo bắt Gô đi.",
+  }),
+  outline_json: JSON.stringify({
+    tong_so_chuong: 3,
+    chapters: [{
+      so_chuong: 1, tieu_de: "Tiếng gáy lúc rạng sáng",
+      muc_tieu: "Giới thiệu Gô và Vàng",
+      xung_dot: "Gô chê Vàng lười, Vàng giận",
+      dien_bien: ["Gô gáy", "Vàng ngủ gật", "Hai bạn cãi nhau"],
+      ket_chuong: "Đêm xuống, bóng cáo lướt qua hàng rào.",
+    }],
+  }),
+  bible_json: "",
+  chapters: [],
+  summaries: [],
+  token_logs: [],
+};
+const FAKE_SETTINGS = {
+  provider: "gemini", gemini_model: "", deepseek_model: "",
+  temperature: "0.7", has_key: { gemini: false, deepseek: false },
+};
+
+// Báo cáo biên tập mà test đặt trước khi bấm nút biên tập.
+let editReport = null;
+const captured = { applyEditBody: null };
+
 async function fetchStub(path, opts = {}) {
+  const method = opts.method || "GET";
   const ok = (data) => ({ ok: true, json: async () => data });
-  if (path === "/api/projects") return ok([]);
-  if (path === "/api/settings") {
-    return ok({ provider: "gemini", gemini_model: "", deepseek_model: "",
-                temperature: "0.7",
-                has_key: { gemini: false, deepseek: false } });
+  if (path === "/api/projects" && method === "GET") {
+    return ok([FAKE_PROJECT_SUMMARY]);
+  }
+  if (path === "/api/projects/1" && method === "GET") {
+    return ok(FAKE_PROJECT_FULL);
+  }
+  if (/^\/api\/projects\/1\/chapters\/\d+\/versions$/.test(path)) {
+    return ok([]);
+  }
+  if (path === "/api/settings") return ok(FAKE_SETTINGS);
+  if (path === "/api/projects/1/chapters/1/edit" && method === "POST") {
+    return ok(editReport);
+  }
+  if (path === "/api/projects/1/chapters/1/apply-edit"
+      && method === "POST") {
+    captured.applyEditBody = JSON.parse(opts.body);
+    const words = captured.applyEditBody.content
+      .split(/\s+/).filter(Boolean).length;
+    return ok({ chapter_id: 5, word_count: words });
   }
   return ok({});
 }
@@ -76,6 +135,23 @@ const sandbox = {
   alert: (msg) => { alerts.push(msg); },
 };
 vm.createContext(sandbox);
+
+async function fireClick(id) {
+  const fns = (elements[id] || {})._listeners["click"] || [];
+  for (const fn of fns) await fn();
+}
+
+async function waitFor(cond, label, tries = 100) {
+  for (let i = 0; i < tries; i++) {
+    if (cond()) return true;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  check(`chờ: ${label}`, false);
+  return false;
+}
+
+const words = (n, w = "chữ") =>
+  Array.from({ length: n }, () => w).join(" ");
 
 function testWarningNotOverwritten() {
   // Mục 1: hàm xử lý sự kiện SSE phải tách riêng để test được, và cảnh
@@ -130,11 +206,68 @@ function testWarningNotOverwritten() {
         `(${(elements["draft-status"] || {}).textContent})`);
 }
 
+async function testApplyEditForce() {
+  // Mục 5: bấm "Áp dụng bản sửa" sau khi tự sửa tay thì UI gửi
+  // force=true; bấm ngay sau khi AI tự điền (không sửa) thì force=false.
+  elements["sel-project"].value = "1";
+  await fireClick("btn-load");
+  const loaded = await waitFor(
+    () => (elements["pv-title"] || { textContent: "" }).textContent
+      .includes("#1"),
+    "nạp truyện");
+  if (!loaded) return;
+  // Giả lập chương gốc 200 từ đang hiện trong ô chương.
+  elements["draft-text"].value = words(200);
+
+  // Kịch bản A: bản sửa AI quá ngắn (55/200 từ) -> không tự điền,
+  // nhưng nút Áp dụng vẫn hiện để người dùng sửa tay rồi áp dụng.
+  editReport = {
+    van_de: [{ loai: "lap_tu", mo_ta: "Cụm 'bỗng nhiên' lặp 3 lần",
+               vi_tri: "Đoạn Vàng tỉnh dậy" }],
+    ban_sua: words(55, "sửa"),
+    tom_tat_sua: "Bỏ 2 lần 'bỗng nhiên'.",
+  };
+  await fireClick("btn-edit");
+  check("bản sửa quá ngắn không tự điền vào ô chương",
+        elements["draft-text"].value.split(/\s+/)
+          .filter(Boolean).length === 200);
+  check("bản sửa quá ngắn nhưng nút Áp dụng vẫn hiện để sửa tay",
+        !elements["btn-apply-edit"].classList.contains("hidden"));
+  elements["draft-text"].value = words(40, "tay");
+  captured.applyEditBody = null;
+  await fireClick("btn-apply-edit");
+  check("áp dụng sau khi sửa tay thì gửi force=true",
+        captured.applyEditBody
+          && captured.applyEditBody.force === true
+          && captured.applyEditBody.content === words(40, "tay"),
+        `(${JSON.stringify(captured.applyEditBody)})`);
+
+  // Kịch bản B: bản sửa đủ dài (150/200 từ) -> tự điền; bấm áp dụng
+  // ngay không sửa gì thêm thì force=false.
+  elements["draft-text"].value = words(200);
+  editReport = {
+    van_de: [{ loai: "lap_tu", mo_ta: "Cụm 'bỗng nhiên' lặp 3 lần",
+               vi_tri: "Đoạn Vàng tỉnh dậy" }],
+    ban_sua: words(150, "sửa"),
+    tom_tat_sua: "Bỏ 2 lần 'bỗng nhiên'.",
+  };
+  await fireClick("btn-edit");
+  check("bản sửa đủ dài được tự điền vào ô chương",
+        elements["draft-text"].value === words(150, "sửa"));
+  captured.applyEditBody = null;
+  await fireClick("btn-apply-edit");
+  check("áp dụng ngay bản AI điền (không sửa tay) thì force=false",
+        captured.applyEditBody
+          && captured.applyEditBody.force === false,
+        `(${JSON.stringify(captured.applyEditBody)})`);
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
   await new Promise((r) => setTimeout(r, 50));
   testWarningNotOverwritten();
+  await testApplyEditForce();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }

@@ -3,6 +3,10 @@ let currentProject = null;
 let currentBeats = null;
 let currentChapter = 1;
 let editedText = null;
+// Nội dung trong ô chương ngay sau khi biên tập điền xong (hoặc bản gốc
+// khi bản sửa quá ngắn nên không tự điền): so với giá trị này để biết
+// người dùng đã sửa tay hay chưa (xem nút Áp dụng bản sửa).
+let filledText = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -111,6 +115,7 @@ async function loadChapterView() {
   $("edit-view").innerHTML = "";
   $("btn-apply-edit").classList.add("hidden");
   editedText = null;
+  filledText = null;
   currentBeats = null;
   if (ch) {
     $("draft-text").value = ch.content || "";
@@ -414,9 +419,16 @@ $("btn-edit").addEventListener("click", async () => {
         : `<p class="hint">Bản sửa ở bên dưới (đã sửa trong ô chương). Bấm "Áp dụng bản sửa" để lưu thành bản mới.</p>`);
     if (report.van_de.length && !tooShort) {
       $("draft-text").value = report.ban_sua;
+      filledText = report.ban_sua;
+      $("btn-apply-edit").classList.remove("hidden");
+    } else if (tooShort) {
+      // Không tự điền, nhưng vẫn hiện nút Áp dụng: người dùng sửa tay
+      // trong ô chương rồi bấm áp dụng (gửi force=true).
+      filledText = $("draft-text").value;
       $("btn-apply-edit").classList.remove("hidden");
     } else {
       editedText = null;
+      filledText = null;
     }
   } catch (e) { alert(e.message); }
   finally { btn.disabled = false; btn.textContent = "Biên tập chương"; }
@@ -424,13 +436,19 @@ $("btn-edit").addEventListener("click", async () => {
 
 $("btn-apply-edit").addEventListener("click", async () => {
   if (!currentProject || editedText === null) return;
+  // Người dùng đã sửa tay trong ô chương (nội dung khác với lúc vừa
+  // điền) thì gửi force=true để server cho lưu dù bản sửa ngắn.
+  const content = $("draft-text").value;
+  const force = filledText !== null && content !== filledText;
   try {
     const res = await api(`/api/projects/${currentProject.id}/chapters/${currentChapter}/apply-edit`, "POST", {
-      content: $("draft-text").value,
+      content,
+      force,
     });
     alert(`Đã lưu bản sửa (${res.word_count} từ) thành phiên bản mới.`);
     $("btn-apply-edit").classList.add("hidden");
     editedText = null;
+    filledText = null;
     await loadProject(currentProject.id);
     $("sel-chapter").value = String(currentChapter);
     await loadChapterView();

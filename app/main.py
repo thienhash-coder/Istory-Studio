@@ -70,6 +70,9 @@ class DraftRequest(BaseModel):
 
 class ApplyEditRequest(BaseModel):
     content: str
+    # Người dùng tự sửa tay trong ô chương rồi bấm áp dụng: cho lưu dù
+    # bản sửa ngắn hơn một nửa bản gốc (xem apply_edit).
+    force: bool = False
 
 
 class VoiceRequest(BaseModel):
@@ -448,10 +451,13 @@ def apply_edit(project_id: int, number: int,
     if not content:
         raise HTTPException(400, "Bản sửa trống.")
     # Bản sửa ngắn bất thường so với bản gốc (dưới một nửa) thì không lưu:
-    # thường là AI đã cắt mất nội dung, lưu lại sẽ mất chương.
+    # thường là AI đã cắt mất nội dung, lưu lại sẽ mất chương. Ngoại lệ:
+    # người dùng tự sửa tay rồi bấm áp dụng với force=true — lúc đó họ
+    # đã chủ động xác nhận vẫn lưu.
     original_words = draft_mod.count_words(saved["content"])
     revised_words = draft_mod.count_words(content)
-    if original_words >= 20 and revised_words * 2 < original_words:
+    if (original_words >= 20 and revised_words * 2 < original_words
+            and not req.force):
         raise HTTPException(
             400,
             f"Bản sửa quá ngắn so với bản gốc ({revised_words} từ so với "

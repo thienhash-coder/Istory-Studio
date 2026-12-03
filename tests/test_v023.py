@@ -440,12 +440,43 @@ async def test_item4_shared_pacing_and_retry_after() -> None:
         gm_mod._LAST_CALL = 0.0
 
 
+def test_item5_apply_edit_force() -> None:
+    """Mục 5a: apply-edit cho phép force khi người dùng tự sửa tay."""
+    from fastapi import HTTPException  # noqa: E402
+    from app.main import ApplyEditRequest, apply_edit  # noqa: E402
+    db.init_db(config.DB_PATH)
+    project_id = db.create_project(
+        config.DB_PATH, "Gô và Vàng", "Gà trống bị cáo bắt",
+        "thiếu nhi", "hài hước", "ngan", 200, 3, "fake")
+    db.update_project_json(config.DB_PATH, project_id, "premise_json",
+                           FAKE_PREMISE)
+    db.update_project_json(config.DB_PATH, project_id, "outline_json",
+                           FAKE_OUTLINE)
+    original = " ".join(["chữ"] * 200)
+    db.save_chapter(config.DB_PATH, project_id, 1, "Tiếng gáy lúc rạng sáng",
+                    "{}", original, 200)
+    short = " ".join(["sửa"] * 55)
+    try:
+        apply_edit(project_id, 1, ApplyEditRequest(content=short))
+        check("không force: vẫn từ chối bản sửa quá ngắn (55/200 từ)",
+              False)
+    except HTTPException as exc:
+        check("không force: vẫn từ chối bản sửa quá ngắn (55/200 từ)",
+              exc.status_code == 400 and "quá ngắn" in str(exc.detail),
+              f"({exc.detail})")
+    result = apply_edit(
+        project_id, 1, ApplyEditRequest(content=short, force=True))
+    check("force=true: lưu được bản người dùng tự sửa tay (55 từ)",
+          result["word_count"] == 55 and result["chapter_id"] > 0)
+
+
 async def main() -> None:
     await test_item2_no_repair_when_truncated()
     test_item2_no_summary_when_truncated()
     test_item3_max_tokens_config()
     await test_item3_clients_use_configured_max()
     await test_item4_shared_pacing_and_retry_after()
+    test_item5_apply_edit_force()
     print("\nTất cả test v0.2.3 đều đạt.")
 
 
