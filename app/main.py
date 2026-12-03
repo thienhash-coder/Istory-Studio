@@ -1,4 +1,4 @@
-"""Tool tự động viết truyện — Giai đoạn 2 (FastAPI + giao diện HTML).
+"""Istory Studio — Giai đoạn 2 (FastAPI + giao diện HTML).
 
 Chạy: python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 (hoặc bấm run.bat trên Windows). Mở http://127.0.0.1:8000
@@ -31,7 +31,7 @@ from .pipeline import premise as premise_mod
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
-app = FastAPI(title="Tool Viết Truyện")
+app = FastAPI(title="Istory Studio")
 
 
 @app.on_event("startup")

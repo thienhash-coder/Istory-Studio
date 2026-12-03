@@ -1,4 +1,4 @@
-// Tool Viết Truyện v0.2 — giao diện Giai đoạn 2.
+// Istory Studio v0.2.1 — giao diện Giai đoạn 2.
 let currentProject = null;
 let currentBeats = null;
 let currentChapter = 1;

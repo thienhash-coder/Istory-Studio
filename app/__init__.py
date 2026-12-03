@@ -1,1 +1,1 @@
-"""Tool tự động viết truyện — Giai đoạn 1."""
+"""Istory Studio — Giai đoạn 2."""

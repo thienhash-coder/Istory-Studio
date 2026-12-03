@@ -1,6 +1,18 @@
-# CHANGELOG — Tool Tự Động Viết Truyện
+# CHANGELOG — Istory Studio
 
 Mỗi đợt sửa ghi một mục: lỗi gì, sửa ở file nào.
+
+## v0.2.1 — 2026-12-03 (đổi tên tool thành Istory Studio)
+
+- Đổi tên hiển thị "Tool Viết Truyện" thành "Istory Studio":
+  `app/main.py`, `app/__init__.py`, `static/index.html`,
+  `static/app.js`, `README.md`, `CHANGELOG.md`, `.gitignore`
+- Đổi tiền tố biến môi trường `TRUYEN_*` thành `ISTORY_*`:
+  `app/config.py`, `.env.example`, `tests/test_phase1.py`,
+  `tests/test_phase2.py`
+- Đổi tên thư mục dự án `truyen-tool/` thành `Istory-Studio/` (khớp tên
+  repo GitHub). Tên file dữ liệu `settings.json` và `truyen.db` giữ
+  nguyên để không mất truyện/key đã lưu ở v0.2.
 
 ## v0.2 — 2026-12-03 (bản đầu tiên lên Git)
 

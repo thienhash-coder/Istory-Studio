@@ -1,4 +1,4 @@
-# Tool Tự Động Viết Truyện — v0.2 (Giai đoạn 2)
+# Istory Studio — v0.2.1 (Giai đoạn 2)
 
 Tool nhận ý tưởng và tạo truyện tiếng Việt bằng pipeline nhiều bước:
 ý tưởng → premise → bible → outline → beat sheet → viết từng chương
@@ -39,7 +39,7 @@ Tool nhận ý tưởng và tạo truyện tiếng Việt bằng pipeline nhiề
 ## Cài đặt trên Windows
 
 1. Cài Python 3.10 trở lên (lúc cài đặt tick chọn "Add Python to PATH").
-2. Giải nén file zip vào một thư mục, vd `E:\toool\truyen-tool\`.
+2. Giải nén file zip vào một thư mục, vd `E:\toool\Istory-Studio\`.
 3. Bấm đúp `run.bat` (lần đầu sẽ tạo môi trường ảo và cài thư viện, mất 1-2 phút).
 4. Mở trình duyệt vào http://127.0.0.1:8000
 5. Vào mục **Cài đặt**, dán API key:

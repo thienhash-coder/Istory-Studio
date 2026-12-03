@@ -6,7 +6,7 @@ không gửi đi đâu khác ngoài API của chính nhà cung cấp đó, khôn
 log, không hiện lại trong API trả về (chỉ trả về "đã lưu hay chưa").
 
 Thứ tự ưu tiên khi lấy key/model: tham số truyền vào hàm > biến môi
-trường (TRUYEN_*) > file settings.json.
+trường (ISTORY_*) > file settings.json.
 """
 from __future__ import annotations
 
@@ -17,9 +17,9 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Cho phép test trỏ settings/db sang file tạm (tránh làm bẩn thư mục tool).
 SETTINGS_FILE = os.environ.get(
-    "TRUYEN_SETTINGS_FILE", os.path.join(BASE_DIR, "settings.json"))
+    "ISTORY_SETTINGS_FILE", os.path.join(BASE_DIR, "settings.json"))
 DB_PATH = os.environ.get(
-    "TRUYEN_DB_PATH", os.path.join(BASE_DIR, "truyen.db"))
+    "ISTORY_DB_PATH", os.path.join(BASE_DIR, "truyen.db"))
 
 DEFAULTS = {
     "provider": "gemini",
@@ -33,14 +33,14 @@ DEFAULTS = {
 }
 
 ENV_KEYS = {
-    "provider": "TRUYEN_PROVIDER",
-    "gemini_api_key": "TRUYEN_GEMINI_API_KEY",
-    "deepseek_api_key": "TRUYEN_DEEPSEEK_API_KEY",
-    "gemini_model": "TRUYEN_GEMINI_MODEL",
-    "deepseek_model": "TRUYEN_DEEPSEEK_MODEL",
-    "temperature": "TRUYEN_TEMPERATURE",
-    "host": "TRUYEN_HOST",
-    "port": "TRUYEN_PORT",
+    "provider": "ISTORY_PROVIDER",
+    "gemini_api_key": "ISTORY_GEMINI_API_KEY",
+    "deepseek_api_key": "ISTORY_DEEPSEEK_API_KEY",
+    "gemini_model": "ISTORY_GEMINI_MODEL",
+    "deepseek_model": "ISTORY_DEEPSEEK_MODEL",
+    "temperature": "ISTORY_TEMPERATURE",
+    "host": "ISTORY_HOST",
+    "port": "ISTORY_PORT",
 }
 
 PROVIDERS = {

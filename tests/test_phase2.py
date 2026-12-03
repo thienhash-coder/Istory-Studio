@@ -17,8 +17,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 TMPDIR = tempfile.mkdtemp()
-os.environ["TRUYEN_SETTINGS_FILE"] = os.path.join(TMPDIR, "settings.json")
-os.environ["TRUYEN_DB_PATH"] = os.path.join(TMPDIR, "truyen.db")
+os.environ["ISTORY_SETTINGS_FILE"] = os.path.join(TMPDIR, "settings.json")
+os.environ["ISTORY_DB_PATH"] = os.path.join(TMPDIR, "truyen.db")
 
 from app import config, db, exporter  # noqa: E402
 from app.llm.base import LLMResult  # noqa: E402
