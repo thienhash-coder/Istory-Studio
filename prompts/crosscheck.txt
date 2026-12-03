@@ -14,9 +14,9 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
   "mau_thuan": [
     {
       "loai": "outline_bible | bible_noi_bo | bible_premise",
-      "chi_tiet_outline": "Chi tiết thứ nhất, vd: 'Chương 2: Vàng bơi qua sông cứu Gô'",
-      "chi_tiet_bible": "Chi tiết thứ hai trong bible trái với nó, vd: 'Vàng sợ nước, không dám xuống sông'",
-      "mo_ta": "Hai chi tiết mâu thuẫn nhau như thế nào, vd: 'Outline cho Vàng bơi qua sông nhưng bible nói Vàng sợ nước.'"
+      "chi_tiet_outline": "Chi tiết thứ nhất, vd: 'Chương 2: Nhân vật B bơi qua sông cứu Nhân vật A'",
+      "chi_tiet_bible": "Chi tiết thứ hai trong bible trái với nó, vd: 'Nhân vật B sợ nước, không dám xuống sông'",
+      "mo_ta": "Hai chi tiết mâu thuẫn nhau như thế nào, vd: 'Outline cho Nhân vật B bơi qua sông nhưng bible nói Nhân vật B sợ nước.'"
     }
   ]
 }
@@ -33,3 +33,4 @@ Yêu cầu:
 - Chỉ ghi mâu thuẫn THẬT SỰ: chi tiết A không thể đồng thời đúng với chi tiết B. Không ghi "mâu thuẫn" vì diễn đạt khác chữ nhưng cùng một ý.
 - Ghi đúng nguyên văn chi tiết hai bên (tên nhân vật, địa điểm, con số) — không paraphrase.
 - Nếu không có mâu thuẫn nào thì trả "mau_thuan": [].
+- Các ví dụ trong prompt này (Nhân vật A/B, Địa điểm X/Y) chỉ minh họa cấu trúc — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi đối chiếu; mọi tên/chi tiết phải lấy từ premise, outline và bible của truyện đang viết.

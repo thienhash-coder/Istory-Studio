@@ -27,3 +27,4 @@ Yêu cầu:
 - Cảnh cuối của chương phải khớp với "ket_chuong" trong outline của chương.
 - Mỗi cảnh có mục tiêu riêng, không có cảnh "cho có".
 - Giữ nhất quán với premise và outline chương.
+- Các ví dụ trong prompt này (Tên nhân vật 1, Tên nhân vật 2) chỉ minh họa cấu trúc — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi chia cảnh; mọi tên/chi tiết phải lấy từ premise và outline chương của truyện đang viết.

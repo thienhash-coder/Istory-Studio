@@ -450,6 +450,54 @@ def test_item5_crosscheck_endpoint_three_types() -> None:
           f"({body})")
 
 
+def test_item6_no_real_names_in_prompts() -> None:
+    """Mục 6: không còn tên nhân vật thật (Gô, Vàng, bà Tư, hang cáo,
+    bầy cáo) trong bất kỳ file prompts/*.txt nào; mỗi prompt có ví dụ
+    đều dặn KHÔNG được dùng lại tên/chi tiết trong ví dụ (kiểm tra
+    trên prompt đã render)."""
+    import glob  # noqa: E402
+
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    prompt_files = sorted(glob.glob(os.path.join(root, "prompts",
+                                                  "*.txt")))
+    check("có đúng 8 file prompt", len(prompt_files) == 8,
+          f"({prompt_files})")
+    for path in prompt_files:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        for name in ("Gô", "Vàng", "bà Tư", "hang cáo", "bầy cáo"):
+            check(f"{os.path.basename(path)} không còn tên thật '{name}'",
+                  name not in text)
+    render_vars = {
+        "premise": {"y_tuong": "x", "the_loai": "thiếu nhi",
+                    "giong_van": "hài hước", "do_dai": "ngắn"},
+        "outline": {"premise_json": "{}", "the_loai": "thiếu nhi",
+                    "tong_so_chuong": "3", "so_tu_moi_chuong": "2000"},
+        "beats": {"premise_json": "{}", "chuong_json": "{}"},
+        "bible": {"premise_json": "{}", "outline_json": "{}",
+                  "the_loai": "thiếu nhi"},
+        "memory": {"tom_tat_truoc_json": "[]", "so_chuong": "1",
+                   "noi_dung_chuong": "x"},
+        "draft_chapter": {"premise_json": "{}", "chuong_json": "{}",
+                          "beats_json": "{}", "so_tu_muc_tieu": "2000",
+                          "bible_json": "{}", "tom_tat_truoc": "",
+                          "outline_cac_chuong_sau": "[]"},
+        "edit": {"premise_json": "{}", "bible_json": "{}",
+                 "tom_tat_truoc": "", "chuong_json": "{}",
+                 "noi_dung_chuong": "x", "outline_cac_chuong_sau": "[]"},
+        "crosscheck": {"premise_json": "{}", "outline_json": "{}",
+                       "bible_json": "{}"},
+    }
+    for name, variables in render_vars.items():
+        rendered = render(load_prompt(name), **variables)
+        check(f"prompt {name} đã render chứa câu dặn không dùng lại "
+              f"ví dụ",
+              "KHÔNG được dùng lại" in rendered
+              and "trong ví dụ" in rendered)
+
+
 def main() -> None:
     test_item2_draft_memory_event_has_contradictions()
     test_item3_only_latest_end_state()
@@ -458,6 +506,7 @@ def main() -> None:
     test_item4_draft_endpoint_passes_later_chapters()
     asyncio.run(test_item5_crosscheck_three_types())
     test_item5_crosscheck_endpoint_three_types()
+    test_item6_no_real_names_in_prompts()
     print("\nTất cả test v0.3.1 đều đạt.")
 
 

@@ -18,3 +18,4 @@ Yêu cầu:
 - Logline phải có xung đột rõ ràng, không chung chung kiểu "một câu chuyện cảm động về tình yêu".
 - Giọng văn phải cụ thể, tránh sáo ngữ.
 - Ngôi kể phải hợp thể loại (trinh thám thường ngôi thứ ba hoặc thứ nhất hạn chế; ngôn tình thường ngôi thứ ba hoặc thứ nhất).
+- Các ví dụ trong prompt này (vd: trầm lắng, hài hước; ngôi thứ ba toàn tri) chỉ minh họa cách diễn đạt — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi tạo premise; mọi tên/chi tiết phải lấy từ ý tưởng của truyện đang viết.

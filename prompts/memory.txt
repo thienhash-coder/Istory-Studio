@@ -17,8 +17,8 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
   "tinh_tiet": [
     {"noi_dung": "Tình tiết đã gieo hoặc đã giải quyết", "trang_thai": "da_gieo hoặc da_giai_quyet"}
   ],
-  "trang_thai_cuoi_chuong": "Trạng thái cuối chương: ai ở đâu, thương tích gì, mặc/mang theo gì, ai bị bắt/chết/còn sống — vd: 'Gô ở chuồng, cánh phải bị thương, mặc áo rách; Vàng ở sân, còn sống, mang theo đèn dầu. Cáo chưa bị bắt.'",
-  "mau_thuan_phat_hien": ["Chi tiết trong chương này trái với chương trước, vd: 'Chương này nói Vàng sợ nước nhưng chương trước Vàng bơi qua sông' — ghi [] nếu không có"]
+  "trang_thai_cuoi_chuong": "Trạng thái cuối chương: ai ở đâu, thương tích gì, mặc/mang theo gì, ai bị bắt/chết/còn sống — vd: 'Nhân vật A ở Địa điểm X, bị thương ở tay phải, mặc áo rách; Nhân vật B ở Địa điểm Y, còn sống, mang theo đèn dầu. Nhân vật C chưa bị bắt.'",
+  "mau_thuan_phat_hien": ["Chi tiết trong chương này trái với chương trước, vd: 'Chương này nói Nhân vật A sợ nước nhưng chương trước Nhân vật A bơi qua sông' — ghi [] nếu không có"]
 }
 
 Yêu cầu:
@@ -29,3 +29,4 @@ Yêu cầu:
 - "mau_thuan_phat_hien" liệt kê mọi chi tiết trong chương này trái với chương trước (tính cách, trang bị, địa điểm, khả năng) — nếu không có thì ghi [].
 - Ghi đúng tên nhân vật, địa điểm, con số (tiền bạc, thời gian) như trong chương — bộ nhớ sai một con số là chương sau mâu thuẫn ngay.
 - Chỉ ghi sự kiện thật sự xảy ra trong chương, không suy đoán thêm.
+- Các ví dụ trong prompt này (Nhân vật A/B/C, Địa điểm X/Y) chỉ minh họa cấu trúc — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi tóm tắt; mọi tên/chi tiết phải lấy đúng từ nội dung chương vừa viết.

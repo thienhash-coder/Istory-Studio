@@ -30,3 +30,4 @@ Yêu cầu:
 - Diễn biến mỗi chương 3-5 gạch đầu dòng, cụ thể (ai làm gì, ở đâu, hậu quả gì), không chung chung.
 - Cách xưng hô, khoảng cách di chuyển và cách gọi các phe phải NHẤT QUÁN xuyên suốt các chương: nhân vật xưng hô với nhau một kiểu từ đầu tới cuối, đi từ địa điểm A sang B mất thời gian hợp lý và ổn định, mỗi phe chỉ có một tên gọi cố định. Các quy ước này sẽ được chốt trong Story Bible sau — outline phải đặt nền nhất quán để bible chốt theo, không để mỗi chương một kiểu.
 - Giữ nhất quán với premise: nhân vật, bối cảnh, giọng văn, ngôi kể.
+- Các ví dụ trong prompt này (Nhân vật A, bí mật B) chỉ minh họa cấu trúc — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi lập outline; mọi tên/chi tiết phải lấy từ premise của truyện đang viết.

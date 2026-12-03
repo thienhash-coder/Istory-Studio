@@ -23,9 +23,9 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
   "boi_canh": "Bối cảnh chính: thời gian, địa điểm, không khí chung",
   "quy_tac_the_gioi": ["Quy tắc 1: ...", "Quy tắc 2: ..."],
   "phong_cach_ke": "Phong cách kể bổ sung ngoài giọng văn trong premise",
-  "quy_uoc_hoi_thoai": "Quy ước hội thoại: cách xưng hô giữa các nhân vật (vd: người làng xưng 'tôi - ông/bà', Gô xưng 'ta' với Vàng), từ ngữ kiêng kỵ, cách gọi các phe",
-  "bo_cuc_khong_gian": "Bố cục không gian: khoảng cách giữa các địa điểm chính (vd: nhà bà Tư tới bờ sông mất nửa giờ đi bộ; hang cáo cách làng một ngày đường qua rừng tre)",
-  "cach_goi_cac_phe": "Cách gọi các phe/nhóm trong truyện (vd: phe làng gọi là 'dân làng', phe cáo gọi là 'bầy cáo')"
+  "quy_uoc_hoi_thoai": "Quy ước hội thoại: cách xưng hô giữa các nhân vật (vd: Nhân vật A xưng 'tôi - ông/bà' với Nhân vật B, Nhân vật C xưng 'ta' với Nhân vật A), từ ngữ kiêng kỵ, cách gọi các phe",
+  "bo_cuc_khong_gian": "Bố cục không gian: khoảng cách giữa các địa điểm chính (vd: nhà Nhân vật A tới Địa điểm X mất nửa giờ đi bộ; Địa điểm Y cách Địa điểm X một ngày đường qua rừng)",
+  "cach_goi_cac_phe": "Cách gọi các phe/nhóm trong truyện (vd: phe của Nhân vật A gọi là 'Phe X', phe của Nhân vật B gọi là 'Phe Y')"
 }
 
 Yêu cầu:
@@ -35,3 +35,4 @@ Yêu cầu:
 - Quy ước hội thoại, bố cục không gian và cách gọi các phe phải cụ thể, dùng được ngay khi viết chương: xưng hô của từng cặp nhân vật, khoảng cách di chuyển giữa các địa điểm (đi mất bao lâu), tên gọi cố định của mỗi phe.
 - Chỉ đưa nhân vật thật sự xuất hiện trong outline, không bịa thêm nhân vật mới.
 - Giữ nhất quán với premise: tên, quan hệ, bối cảnh, giọng văn, ngôi kể.
+- Các ví dụ trong prompt này (Nhân vật A/B/C, Địa điểm X/Y, Phe X/Y) chỉ minh họa cấu trúc — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi lập bible; mọi tên/chi tiết phải lấy từ premise và outline của truyện đang viết.

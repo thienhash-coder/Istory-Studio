@@ -22,7 +22,7 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
 {
   "van_de": [
     {"loai": "mau_thuan | lap_tu | lech_giong | khac",
-     "mo_ta": "Mô tả vấn đề cụ thể, vd: 'Chương 2 nói Vàng sợ nước nhưng chương này Vàng bơi qua sông'",
+     "mo_ta": "Mô tả vấn đề cụ thể, vd: 'Chương 2 nói Nhân vật A sợ nước nhưng chương này Nhân vật A bơi qua sông'",
      "vi_tri": "Đoạn văn/câu gặp vấn đề"}
   ],
   "ban_sua": "Toàn bộ chương sau khi sửa. Nếu không có vấn đề thì giữ nguyên nội dung gốc.",
@@ -38,3 +38,4 @@ Yêu cầu kiểm tra:
 6. Khi sửa: chỉ sửa chỗ có vấn đề, giữ nguyên các đoạn đã tốt, giữ nguyên diễn biến và kết chương trong outline, giữ số từ gần bằng bản gốc (±10%).
 7. Không bịa thêm tình tiết mới khi sửa.
 8. BẢO VỆ NHÂN VẬT CHƯƠNG SAU: xem mục "Outline các chương SAU chương này" — nhân vật nào xuất hiện trong các chương sau thì ở chương này không được bị bắt/chết/biến mất (trừ khi outline của chương này nói rõ). Nếu bản thảo vi phạm, ghi vào "van_de" với "loai": "nhan_vat_chuong_sau" và sửa lại trong "ban_sua".
+9. Các ví dụ trong prompt này (Nhân vật A/B, Địa điểm X/Y) chỉ minh họa cấu trúc — KHÔNG được dùng lại tên nhân vật, địa điểm hay chi tiết trong ví dụ khi biên tập; mọi tên/chi tiết phải lấy từ nội dung chương, premise và bible của truyện đang viết.
