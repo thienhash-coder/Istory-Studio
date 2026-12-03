@@ -1,4 +1,4 @@
-// Istory Studio v0.2.3 — giao diện Giai đoạn 2.
+// Istory Studio v0.2.4 — giao diện Giai đoạn 2.
 let currentProject = null;
 let currentBeats = null;
 let currentChapter = 1;

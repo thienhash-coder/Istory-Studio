@@ -2,6 +2,49 @@
 
 Mỗi đợt sửa ghi một mục: lỗi gì, sửa ở file nào.
 
+## v0.2.4 — 2026-12-03 (sửa 5 mục theo review của Claude trên v0.2.3)
+
+- Mục 1 — Retry-After không có chặn trên: server đòi chờ 86400 giây
+  thì tool chờ đủ, giao diện đứng im hàng giờ — `retry_delay` raise
+  ApiError "Hết lượt gọi API, thử lại sau X phút/giờ" ngay khi
+  Retry-After vượt 60 giây; cả `with_retry` lẫn vòng lặp thử lại của
+  stream (Gemini/DeepSeek) đều gọi hàm này nên đều được chặn —
+  `app/llm/base.py`, `tests/test_v024.py`
+- Mục 2 — DeepSeek vẫn kẹp ở 8192: mặc định `deepseek_max_tokens`
+  lên 32768, tối đa lên 384000 (đã kiểm chứng bằng tài liệu chính
+  thức của DeepSeek: max_tokens từ 1 đến 384K; deepseek-flash cho
+  tối đa 384K token đầu ra); Gemini giữ nguyên mặc định 32768, tối
+  đa 65536; sửa chú thích trong `.env.example` — `app/config.py`,
+  `app/llm/deepseek.py`, `.env.example`, `tests/test_v023.py`,
+  `tests/test_v024.py`
+- Mục 3 — chuyển sang chương khác vẫn thấy dòng đỏ "bị cắt cụt" của
+  chương trước: `loadChapterView` không xóa ô cảnh báo, chỉ
+  `writeChapter` xóa — xóa `#draft-warning` khi tải view của một
+  chương khác, test hành vi thật bằng DOM giả (nạp truyện, giả lập
+  cảnh báo, chuyển chương) — `static/app.js`,
+  `tests/test_appjs_checks.js`
+- Mục 4 — một tóm tắt trả tinh_tiet rỗng thì mọi tình tiết chưa giải
+  quyết biến mất vĩnh viễn: `run_summary` giữ lại các tình tiết
+  `da_gieo` của bản tóm tắt mới nhất trước đó khi kết quả mới rỗng
+  (tóm tắt mới có tình tiết thì giữ nguyên; tình tiết đã giải quyết
+  không được giữ) — `app/pipeline/memory.py`, `tests/test_v024.py`
+- Mục 5 — README nói đổi được cổng trong khi `run.bat`/`run.sh` cố
+  định 127.0.0.1:8000: chọn hướng (a) sửa README cho đúng thực tế
+  (địa chỉ chạy cố định, `run.bat`/`run.sh` không đọc
+  `ISTORY_HOST`/`ISTORY_PORT`); dọn hai biến này khỏi `.env.example`
+  kèm chú thích — `README.md`, `.env.example`, `tests/test_v024.py`
+- Ghi chú thêm — bản viết lại bị cắt cụt vẫn mang tóm tắt cũ mô tả
+  bản cũ: chấp nhận được vì đã có cảnh báo cắt cụt, chỉ thêm ghi chú
+  giải thích trong code — `app/db.py`
+- Ghi chú thêm — bấm Áp dụng khi bản sửa quá ngắn mà chưa sửa gì
+  trong ô chương thì tạo thêm một phiên bản giống hệt bản gốc (lỗi
+  thật, đã tái hiện: server vẫn lưu vì nội dung bằng bản gốc): chặn
+  ở giao diện, báo cho người dùng sửa tay hoặc biên tập lại —
+  `static/app.js`, `tests/test_appjs_checks.js`
+- Test mới: `tests/test_v024.py` (tái hiện cả 5 mục, chạy offline),
+  mở rộng `tests/test_appjs_checks.js` (thêm test chuyển chương và
+  test chặn áp dụng khi chưa sửa gì).
+
 ## v0.2.3 — 2026-12-03 (sửa 7 mục theo review của Claude trên v0.2.2)
 
 - Mục 1 — cảnh báo cắt cụt bị sự kiện bộ nhớ ghi đè: tách xử lý sự
