@@ -6,12 +6,14 @@ Streaming qua stream=true, đọc SSE từng dòng data:.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 
 import httpx
 
-from .base import ApiError, LLMClient, LLMResult, make_client, with_retry
+from .base import (ApiError, LLMClient, LLMResult, RETRIABLE, make_client,
+                   retry_delay, with_retry)
 
 BASE_URL = "https://api.deepseek.com/v1"
 
@@ -62,6 +64,30 @@ class DeepSeekClient(LLMClient):
         return await with_retry(call)
 
     async def generate_stream(
+            self, system: str, user: str,
+            temperature: float = 0.7) -> AsyncIterator[dict]:
+        """Stream có thử lại khi lỗi tạm thời (429, 5xx, lỗi mạng) xảy
+        ra trước khi có chữ nào. Đã có chữ rồi mới lỗi thì báo lỗi luôn
+        chứ không thử lại (thử lại sẽ đẩy trùng chữ về UI)."""
+        for attempt in range(3):
+            yielded_any = False
+            try:
+                async for event in self._stream_inner(system, user,
+                                                      temperature):
+                    yielded_any = True
+                    yield event
+                return
+            except ApiError as exc:
+                if (exc.status not in RETRIABLE or yielded_any
+                        or attempt == 2):
+                    raise
+                await asyncio.sleep(retry_delay(exc.status, attempt))
+            except (httpx.TransportError, httpx.TimeoutException) as exc:
+                if yielded_any or attempt == 2:
+                    raise ApiError(0, f"Lỗi mạng: {exc}") from exc
+                await asyncio.sleep(retry_delay(0, attempt))
+
+    async def _stream_inner(
             self, system: str, user: str,
             temperature: float = 0.7) -> AsyncIterator[dict]:
         url = f"{BASE_URL}/chat/completions"

@@ -40,6 +40,18 @@ class LLMResult:
 RETRIABLE = {0, 429, 500, 502, 503, 504}
 
 
+def retry_delay(status: int, attempt: int) -> float:
+    """Thời gian chờ trước lần thử lại thứ attempt (0, 1, ...).
+
+    Lỗi 429 (hết lượt gọi) chờ lâu hơn hẳn: 5s, 10s, 20s — chờ 1-2s
+    rồi gọi lại thì gần như chắc chắn lại dính 429. Lỗi khác: 1s, 2s,
+    4s như trước.
+    """
+    if status == 429:
+        return 5 * (2 ** attempt)
+    return 2 ** attempt
+
+
 def make_client(timeout: float) -> httpx.AsyncClient:
     """Tạo HTTP client.
 
@@ -69,12 +81,12 @@ async def with_retry(func, attempts: int = 3):
             last_exc = exc
             if exc.status not in RETRIABLE or attempt == attempts - 1:
                 raise
-            await asyncio.sleep(2 ** attempt)
+            await asyncio.sleep(retry_delay(exc.status, attempt))
         except (httpx.TransportError, httpx.TimeoutException) as exc:
             last_exc = ApiError(0, f"Lỗi mạng: {exc}")
             if attempt == attempts - 1:
                 raise last_exc
-            await asyncio.sleep(2 ** attempt)
+            await asyncio.sleep(retry_delay(0, attempt))
     if last_exc is not None:
         raise last_exc
     raise RuntimeError("Lỗi LLM không rõ nguyên nhân.")

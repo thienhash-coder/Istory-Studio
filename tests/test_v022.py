@@ -348,6 +348,117 @@ async def test_bug5_short_revision_rejected() -> None:
           result["word_count"] == 150)
 
 
+async def test_bug6_stream_retry() -> None:
+    """Lỗi 6: streaming thử lại khi 429, backoff 429 dài hơn 1-2 giây."""
+    import httpx  # noqa: E402
+    from app.llm import base as base_mod  # noqa: E402
+    from app.llm import deepseek as ds_mod  # noqa: E402
+    from app.llm import gemini as gm_mod  # noqa: E402
+    from app.llm.base import ApiError  # noqa: E402
+
+    # Ghi lại thời gian chờ thay vì ngủ thật (để test chạy nhanh).
+    recorded: list[float] = []
+    real_sleep = asyncio.sleep
+
+    async def fake_sleep(delay: float) -> None:
+        recorded.append(delay)
+
+    base_mod.asyncio.sleep = fake_sleep  # type: ignore[method-assign]
+    try:
+        # with_retry: 429 chờ 5s rồi 10s; lỗi 500 giữ 1s rồi 2s.
+        calls = {"n": 0}
+
+        async def flaky_429():
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise ApiError(429, "rate limit")
+            return "ok"
+
+        result = await base_mod.with_retry(flaky_429)
+        check("with_retry thử lại 429 rồi thành công",
+              result == "ok" and calls["n"] == 3)
+        check("thử lại 429 chờ 5s rồi 10s (không phải 1-2s)",
+              recorded == [5, 10], f"({recorded})")
+        recorded.clear()
+        calls["n"] = 0
+
+        async def flaky_500():
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise ApiError(500, "server error")
+            return "ok"
+
+        await base_mod.with_retry(flaky_500)
+        check("thử lại lỗi 500 giữ backoff 1s rồi 2s",
+              recorded == [1, 2], f"({recorded})")
+    finally:
+        base_mod.asyncio.sleep = real_sleep  # type: ignore[method-assign]
+
+    # generate_stream: 429 hai lần rồi thành công -> vẫn nhận đủ chữ.
+    attempts = {"n": 0}
+    sse_ok = ('data: {"candidates": [{"content": {"parts": [{"text": "chữ "}]},'
+              ' "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 5,'
+              ' "candidatesTokenCount": 3}}\n')
+
+    def gemini_handler(req):
+        attempts["n"] += 1
+        if attempts["n"] < 3:
+            return httpx.Response(429, content=b"rate limit")
+        return httpx.Response(200, content=sse_ok.encode())
+
+    gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(gemini_handler))
+    try:
+        base_mod.asyncio.sleep = fake_sleep  # type: ignore[method-assign]
+        client = gm_mod.GeminiClient("key-gia", "fake-model", min_interval=0)
+        events = [e async for e in client.generate_stream("sys", "user")]
+        check("Gemini stream thử lại sau 429 và nhận đủ chữ",
+              any(e.get("delta") == "chữ " for e in events)
+              and attempts["n"] == 3)
+    finally:
+        gm_mod.make_client = base_mod.make_client
+        base_mod.asyncio.sleep = real_sleep  # type: ignore[method-assign]
+
+    # 429 cả 3 lần thì báo lỗi (không lặp vô hạn).
+    ds_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda req: httpx.Response(429, content=b"rate limit")))
+    try:
+        base_mod.asyncio.sleep = fake_sleep  # type: ignore[method-assign]
+        ds_client = ds_mod.DeepSeekClient("key-gia", "fake-model")
+        try:
+            [e async for e in ds_client.generate_stream("sys", "user")]
+            check("DeepSeek stream 429 cả 3 lần thì báo lỗi", False)
+        except ApiError as exc:
+            check("DeepSeek stream 429 cả 3 lần thì báo lỗi",
+                  exc.status == 429)
+    finally:
+        ds_mod.make_client = base_mod.make_client
+        base_mod.asyncio.sleep = real_sleep  # type: ignore[method-assign]
+
+    # Đã có chữ rồi mới lỗi thì KHÔNG thử lại (tránh trùng chữ).
+    client2 = gm_mod.GeminiClient("key-gia", "fake-model", min_interval=0)
+
+    async def failing_inner(system, user, temperature=0.7):
+        yield {"delta": "chữ "}
+        raise ApiError(429, "rate limit")
+
+    client2._stream_inner = failing_inner  # type: ignore[method-assign]
+    try:
+        events = []
+        try:
+            async for e in client2.generate_stream("sys", "user"):
+                events.append(e)
+        except ApiError as exc:
+            check("lỗi giữa stream không thử lại (không trùng chữ)",
+                  exc.status == 429
+                  and [e for e in events if "delta" in e] == [{"delta": "chữ "}])
+        else:
+            check("lỗi giữa stream không thử lại (không trùng chữ)", False)
+    finally:
+        pass
+
+
 async def main() -> None:
     test_bug0_env_fallback()
     await test_bug1_apply_edit_keeps_memory()
@@ -355,6 +466,7 @@ async def main() -> None:
     await test_bug3_edit_receives_premise()
     await test_bug4_truncation_reported()
     await test_bug5_short_revision_rejected()
+    await test_bug6_stream_retry()
     print("\nTất cả test v0.2.2 đều đạt.")
 
 
