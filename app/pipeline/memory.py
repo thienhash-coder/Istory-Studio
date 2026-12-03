@@ -34,21 +34,24 @@ async def run_summary(client: LLMClient, db_path: str | None,
 def build_previous_context(summaries: list[dict]) -> str:
     """Gộp tóm tắt các chương trước thành một đoạn văn cho prompt viết.
 
-    Tình tiết đã giải quyết ở một chương sau thì không còn là "chưa giải
-    quyết" nữa, dù tóm tắt chương trước vẫn ghi nó là da_gieo (mỗi tóm
-    tắt được viết tại thời điểm của chương đó). Tình tiết mở trùng nhau
-    ở nhiều chương chỉ liệt kê một lần.
+    Tình tiết chưa giải quyết chỉ lấy từ tóm tắt MỚI NHẤT: prompt bộ nhớ
+    đã bắt AI gộp sẵn các tình tiết từ các chương trước vào tóm tắt mới,
+    nên khớp theo chữ giữa các chương sẽ báo sai — tình tiết đã giải
+    quyết nhưng diễn đạt khác chữ vẫn bị báo là chưa giải quyết.
     """
     if not summaries:
         return ""
-    resolved = set()
-    for summary in summaries:
-        for thread in summary.get("tinh_tiet") or []:
-            if thread.get("trang_thai") == "da_giai_quyet":
-                resolved.add(thread.get("noi_dung"))
-    parts = []
+    latest = summaries[-1]
+    open_threads: list[str] = []
     seen_open: set[str] = set()
-    for summary in summaries:
+    for thread in latest.get("tinh_tiet") or []:
+        content = thread.get("noi_dung")
+        if (thread.get("trang_thai") == "da_gieo"
+                and content and content not in seen_open):
+            seen_open.add(content)
+            open_threads.append(content)
+    parts = []
+    for idx, summary in enumerate(summaries):
         lines = [f"Chương {summary.get('chuong')}: "
                  f"{summary.get('tom_tat', '')}"]
         events = summary.get("su_kien_chinh") or []
@@ -58,15 +61,8 @@ def build_previous_context(summaries: list[dict]) -> str:
         if states:
             lines.append("Nhân vật: " + "; ".join(
                 f"{s.get('ten')} ({s.get('trang_thai')})" for s in states))
-        open_threads = []
-        for thread in summary.get("tinh_tiet") or []:
-            content = thread.get("noi_dung")
-            if (thread.get("trang_thai") == "da_gieo"
-                    and content and content not in resolved
-                    and content not in seen_open):
-                seen_open.add(content)
-                open_threads.append(content)
-        if open_threads:
+        # Chỉ tóm tắt mới nhất mới có dòng tình tiết chưa giải quyết.
+        if idx == len(summaries) - 1 and open_threads:
             lines.append("Tình tiết chưa giải quyết: "
                          + "; ".join(open_threads))
         parts.append("\n".join(lines))

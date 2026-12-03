@@ -518,6 +518,63 @@ def test_item6_dotenv_loaded() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_item7_open_threads_from_latest_summary() -> None:
+    """Mục 7: tình tiết chưa giải quyết chỉ lấy từ tóm tắt mới nhất."""
+    from app.pipeline import memory as memory_mod  # noqa: E402
+    summaries = [
+        {"chuong": 1, "tom_tat": "Gô gáy, cãi nhau với Vàng.",
+         "su_kien_chinh": [], "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Lá thư bí mật của bà Nam",
+                        "trang_thai": "da_gieo"}]},
+        {"chuong": 2, "tom_tat": "Vàng tìm thấy lá thư và đọc được bí mật.",
+         "su_kien_chinh": [], "trang_thai_nhan_vat": [],
+         "tinh_tiet": [
+             {"noi_dung": "Bí mật trong lá thư đã được tiết lộ",
+              "trang_thai": "da_giai_quyet"},
+             {"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+              "trang_thai": "da_gieo"}]},
+    ]
+    context = memory_mod.build_previous_context(summaries)
+    check("tình tiết đã giải quyết (dù khác chữ) không bị báo mở",
+          "Lá thư bí mật của bà Nam" not in context, f"({context!r})")
+    check("tình tiết mở trong tóm tắt mới nhất vẫn còn",
+          "Vàng mất dấu cáo ở bờ sông" in context)
+    # Tình tiết mở ở chương cũ nhưng tóm tắt mới nhất không nhắc tới
+    # (không được gộp tiếp) thì không còn trong context.
+    summaries2 = [
+        {"chuong": 1, "tom_tat": "x", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Chiếc chuông bạc bí ẩn",
+                        "trang_thai": "da_gieo"}]},
+        {"chuong": 2, "tom_tat": "y", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+                        "trang_thai": "da_gieo"}]},
+    ]
+    context2 = memory_mod.build_previous_context(summaries2)
+    check("tình tiết mở cũ không được gộp vào tóm tắt mới thì không hiện",
+          "Chiếc chuông bạc bí ẩn" not in context2, f"({context2!r})")
+    check("tóm tắt các chương trước vẫn hiện (chỉ đổi phần tình tiết mở)",
+          "Chương 1: x" in context2 and "Chương 2: y" in context2)
+    # Tình tiết mở trùng nhau trong tóm tắt mới nhất chỉ liệt kê một lần.
+    summaries3 = [
+        {"chuong": 1, "tom_tat": "x", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+                        "trang_thai": "da_gieo"}]},
+        {"chuong": 2, "tom_tat": "y", "su_kien_chinh": [],
+         "trang_thai_nhan_vat": [],
+         "tinh_tiet": [{"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+                        "trang_thai": "da_gieo"},
+                       {"noi_dung": "Vàng mất dấu cáo ở bờ sông",
+                        "trang_thai": "da_gieo"}]},
+    ]
+    context3 = memory_mod.build_previous_context(summaries3)
+    check("tình tiết mở trùng nhau trong tóm tắt mới chỉ liệt kê một lần",
+          context3.count("Vàng mất dấu cáo ở bờ sông") == 1,
+          f"({context3!r})")
+
+
 async def main() -> None:
     await test_item2_no_repair_when_truncated()
     test_item2_no_summary_when_truncated()
@@ -526,6 +583,7 @@ async def main() -> None:
     await test_item4_shared_pacing_and_retry_after()
     test_item5_apply_edit_force()
     test_item6_dotenv_loaded()
+    test_item7_open_threads_from_latest_summary()
     print("\nTất cả test v0.2.3 đều đạt.")
 
 
