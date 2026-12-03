@@ -277,6 +277,36 @@ $("btn-bible-save").addEventListener("click", async () => {
 });
 
 // --- Beats + viết chương (streaming) ---
+// Xử lý một sự kiện SSE khi viết chương. Tách riêng thành hàm để test
+// được hành vi (không chỉ kiểm tra chuỗi chữ trong file). Cảnh báo cắt
+// cụt hiện ở ô riêng (draft-warning) — sự kiện bộ nhớ chỉ ghi vào
+// draft-status nên không ghi đè cảnh báo (lỗi 4 đợt v0.2.2).
+function handleDraftEvent(event, number, state) {
+  if (event.delta) {
+    state.finalText += event.delta;
+    $("draft-text").value = state.finalText;
+    $("draft-text").scrollTop = $("draft-text").scrollHeight;
+  } else if (event.note) {
+    $("draft-status").textContent = event.note;
+  } else if (event.warning) {
+    $("draft-warning").textContent = event.warning;
+  } else if (event.memory) {
+    $("draft-status").textContent = `Đã cập nhật bộ nhớ chương ${number}.`;
+  } else if (event.memory_error) {
+    $("draft-status").textContent = `Chương đã lưu, nhưng cập nhật bộ nhớ lỗi: ${event.memory_error}`;
+  } else if (event.done) {
+    state.finalText = event.done.text;
+    $("draft-text").value = state.finalText;
+    $("draft-meta").textContent =
+      `Xong chương ${number}: ${event.done.word_count} từ (mục tiêu ` +
+      `${event.done.target_words}, ${event.done.in_range ? "đạt" : "lệch"} ` +
+      `±10%${event.done.repaired ? ", đã tự sửa độ dài 1 lần" : ""}). Đã lưu.`;
+    $("draft-status").textContent = "";
+  } else if (event.error) {
+    throw new Error(event.error);
+  }
+}
+
 $("btn-beats").addEventListener("click", async () => {
   if (!currentProject) return;
   const btn = $("btn-beats");
@@ -302,6 +332,7 @@ async function writeChapter(number) {
   $("draft-text").value = "";
   $("draft-meta").textContent = "";
   $("draft-status").textContent = "";
+  $("draft-warning").textContent = "";
   try {
     const res = await fetch(`/api/projects/${currentProject.id}/chapters/${number}/draft`, {
       method: "POST",
@@ -315,7 +346,7 @@ async function writeChapter(number) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    let finalText = "";
+    const draftState = { finalText: "" };
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -325,29 +356,7 @@ async function writeChapter(number) {
       for (const part of parts) {
         if (!part.startsWith("data:")) continue;
         const event = JSON.parse(part.slice(5).trim());
-        if (event.delta) {
-          finalText += event.delta;
-          $("draft-text").value = finalText;
-          $("draft-text").scrollTop = $("draft-text").scrollHeight;
-        } else if (event.note) {
-          $("draft-status").textContent = event.note;
-        } else if (event.warning) {
-          $("draft-status").textContent = event.warning;
-        } else if (event.memory) {
-          $("draft-status").textContent = `Đã cập nhật bộ nhớ chương ${number}.`;
-        } else if (event.memory_error) {
-          $("draft-status").textContent = `Chương đã lưu, nhưng cập nhật bộ nhớ lỗi: ${event.memory_error}`;
-        } else if (event.done) {
-          finalText = event.done.text;
-          $("draft-text").value = finalText;
-          $("draft-meta").textContent =
-            `Xong chương ${number}: ${event.done.word_count} từ (mục tiêu ` +
-            `${event.done.target_words}, ${event.done.in_range ? "đạt" : "lệch"} ` +
-            `±10%${event.done.repaired ? ", đã tự sửa độ dài 1 lần" : ""}). Đã lưu.`;
-          $("draft-status").textContent = "";
-        } else if (event.error) {
-          throw new Error(event.error);
-        }
+        handleDraftEvent(event, number, draftState);
       }
     }
     await loadProject(currentProject.id);
