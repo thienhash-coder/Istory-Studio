@@ -16,10 +16,14 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
   ],
   "tinh_tiet": [
     {"noi_dung": "Tình tiết đã gieo hoặc đã giải quyết", "trang_thai": "da_gieo hoặc da_giai_quyet"}
-  ]
+  ],
+  "trang_thai_cuoi_chuong": "Trạng thái cuối chương: ai ở đâu, thương tích gì, mặc/mang theo gì, ai bị bắt/chết/còn sống — vd: 'Gô ở chuồng, cánh phải bị thương, mặc áo rách; Vàng ở sân, còn sống, mang theo đèn dầu. Cáo chưa bị bắt.'",
+  "mau_thuan_phat_hien": ["Chi tiết trong chương này trái với chương trước, vd: 'Chương này nói Vàng sợ nước nhưng chương trước Vàng bơi qua sông' — ghi [] nếu không có"]
 }
 
 Yêu cầu:
 - "tinh_tiet" phải GỘP cả tình tiết từ các chương trước: tình tiết đã giải quyết ở chương này thì đổi sang "da_giai_quyet", tình tiết chưa giải quyết thì giữ "da_gieo", cộng thêm tình tiết mới chương này gieo ra.
+- "trang_thai_cuoi_chuong" ghi đúng trạng thái CUỐI chương: vị trí từng nhân vật, thương tích, trang phục/trang bị, ai bị bắt/chết/còn sống — chương sau viết tiếp phải giữ đúng các trạng thái này, không tự ý đổi.
+- "mau_thuan_phat_hien" liệt kê mọi chi tiết trong chương này trái với chương trước (tính cách, trang bị, địa điểm, khả năng) — nếu không có thì ghi [].
 - Ghi đúng tên nhân vật, địa điểm, con số (tiền bạc, thời gian) như trong chương — bộ nhớ sai một con số là chương sau mâu thuẫn ngay.
 - Chỉ ghi sự kiện thật sự xảy ra trong chương, không suy đoán thêm.

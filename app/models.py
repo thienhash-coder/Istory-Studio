@@ -91,6 +91,15 @@ class ChapterSummary(BaseModel):
     tinh_tiet: list[TinhTiet] = Field(
         default_factory=list,
         description="Tình tiết đã gieo/gải quyết, GỘP với các chương trước")
+    trang_thai_cuoi_chuong: str = Field(
+        default="",
+        description="Trạng thái cuối chương: vị trí, thương tích, trang "
+                    "phục/trang bị của từng nhân vật, ai bị bắt/chết/còn "
+                    "sống — chương sau viết tiếp phải giữ đúng")
+    mau_thuan_phat_hien: list[str] = Field(
+        default_factory=list,
+        description="Các chi tiết trong chương này trái với chương trước "
+                    "(vd: chương trước nói sợ nước, chương này lại bơi)")
 
 
 class MauThuan(BaseModel):

@@ -262,11 +262,82 @@ def test_item2_crosscheck_endpoint() -> None:
               f"({res.json()})")
 
 
+NEW_FIELDS_SUMMARY = {
+    "chuong": 1,
+    "tom_tat": "Gô gáy đánh thức cả làng.",
+    "su_kien_chinh": ["Gô gáy lúc rạng sáng"],
+    "trang_thai_nhan_vat": [{"ten": "Gô", "trang_thai": "Đang giận Vàng"}],
+    "tinh_tiet": [
+        {"noi_dung": "Bóng cáo lướt qua hàng rào", "trang_thai": "da_gieo"}],
+    "trang_thai_cuoi_chuong":
+        "Gô: ở chuồng, cánh phải bị thương, mặc áo rách; Vàng: ở sân, "
+        "còn sống, mang theo đèn dầu. Cáo chưa bị bắt.",
+    "mau_thuan_phat_hien": [
+        "Chương này nói Vàng sợ nước nhưng chương trước Vàng bơi qua sông"],
+}
+
+
+def test_item3_summary_new_fields() -> None:
+    """Mục 3: ChapterSummary có thêm trang_thai_cuoi_chuong (vị trí,
+    thương tích, trang phục/trang bị, ai bị bắt/chết/còn sống) và
+    mau_thuan_phat_hien (chi tiết trái với chương trước) — tóm tắt cũ
+    thiếu hai trường này vẫn load được nhờ giá trị mặc định."""
+    from app.models import ChapterSummary  # noqa: E402
+    from app.pipeline import memory as memory_mod  # noqa: E402
+
+    summary = ChapterSummary.model_validate(NEW_FIELDS_SUMMARY)
+    check("tóm tắt có hai trường mới validate được",
+          "cánh phải bị thương" in summary.trang_thai_cuoi_chuong
+          and len(summary.mau_thuan_phat_hien) == 1,
+          f"({summary.trang_thai_cuoi_chuong})")
+    # Lưu/đọc lại từ DB giữ nguyên hai trường mới.
+    project_id = make_project_with_chapter(" ".join(["chữ"] * 60), None)
+    db.save_chapter_summary(config.DB_PATH, project_id, 1,
+                            summary.model_dump())
+    summaries = db.get_summaries(config.DB_PATH, project_id)
+    check("tóm tắt lưu/đọc lại từ DB giữ hai trường mới",
+          len(summaries) == 1
+          and "cánh phải bị thương"
+          in summaries[0].get("trang_thai_cuoi_chuong", "")
+          and summaries[0].get("mau_thuan_phat_hien") == [
+              "Chương này nói Vàng sợ nước nhưng chương trước Vàng bơi qua sông"],
+          f"({summaries})")
+    # Tóm tắt cũ (chưa có hai trường) vẫn load được nhờ giá trị mặc định.
+    old = ChapterSummary.model_validate(OLD_SUMMARY)
+    check("tóm tắt cũ thiếu hai trường vẫn validate (mặc định rỗng)",
+          old.trang_thai_cuoi_chuong == "" and old.mau_thuan_phat_hien == [],
+          f"({old.trang_thai_cuoi_chuong!r}, {old.mau_thuan_phat_hien})")
+    # Prompt viết chương sau chứa trạng thái cuối chương của chương trước.
+    context = memory_mod.build_previous_context([dict(NEW_FIELDS_SUMMARY)])
+    check("context chương sau chứa trạng thái cuối chương trước",
+          "cánh phải bị thương" in context
+          and "mang theo đèn dầu" in context,
+          f"({context})")
+
+
+def test_item3_memory_prompt_asks_new_fields() -> None:
+    """Mục 3: prompt tóm tắt (memory.txt) yêu cầu AI điền hai trường
+    mới khi tóm tắt chương."""
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+
+    rendered = render(
+        load_prompt("memory"),
+        tom_tat_truoc_json="[]",
+        so_chuong="1",
+        noi_dung_chuong="nội dung chương 1")
+    check("prompt tóm tắt yêu cầu điền trang_thai_cuoi_chuong",
+          "trang_thai_cuoi_chuong" in rendered)
+    check("prompt tóm tắt yêu cầu điền mau_thuan_phat_hien",
+          "mau_thuan_phat_hien" in rendered)
+
+
 def main() -> None:
     test_item1_refresh_memory_endpoint()
     test_item1_refresh_memory_chua_viet()
     asyncio.run(test_item2_crosscheck_pipeline())
     test_item2_crosscheck_endpoint()
+    test_item3_summary_new_fields()
+    test_item3_memory_prompt_asks_new_fields()
     print("\nTất cả test v0.3.0 đều đạt.")
 
 
