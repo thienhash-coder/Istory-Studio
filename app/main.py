@@ -408,6 +408,10 @@ async def edit_chapter(project_id: int, number: int) -> dict:
     if not saved or not saved["content"]:
         raise HTTPException(400, f"Chương {number} chưa được viết.")
     bible = _load_bible(project)
+    try:
+        premise = _load_premise(project)
+    except HTTPException:
+        premise = None
     prev_summaries = [s for s in db.get_summaries(None, project_id)
                       if s.get("chuong", 0) < number]
     prev_context = memory_mod.build_previous_context(prev_summaries)
@@ -415,7 +419,7 @@ async def edit_chapter(project_id: int, number: int) -> dict:
         client = get_client(project["provider"])
         report = await edit_mod.run_edit(
             client, None, project_id, bible, prev_context, chapter,
-            saved["content"])
+            saved["content"], premise=premise)
     except Exception as exc:  # noqa: BLE001
         raise _friendly_error(exc) from exc
     return report.model_dump()

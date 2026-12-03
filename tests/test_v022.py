@@ -49,6 +49,34 @@ FAKE_SUMMARY = {
     "tinh_tiet": [
         {"noi_dung": "Bóng cáo lướt qua hàng rào", "trang_thai": "da_gieo"}],
 }
+FAKE_EDIT = {
+    "van_de": [{"loai": "lap_tu", "mo_ta": "Cụm 'bỗng nhiên' lặp 3 lần",
+                "vi_tri": "Đoạn Vàng tỉnh dậy"}],
+    "ban_sua": " ".join(["chữ"] * 55),
+    "tom_tat_sua": "Bỏ 2 lần 'bỗng nhiên'.",
+}
+
+
+class CapturingEditClient:
+    """Client giả ghi lại prompt rồi trả báo cáo biên tập mẫu."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    def __init__(self):
+        self.last_user = ""
+
+    async def generate(self, system, user, expect_json=False,
+                       temperature=0.7):
+        self.last_user = user
+        from app.llm.base import LLMResult  # noqa: E402
+        return LLMResult(text=json.dumps(FAKE_EDIT, ensure_ascii=False),
+                         prompt_tokens=10, completion_tokens=5,
+                         model=self.model)
+
+    async def generate_stream(self, system, user, temperature=0.7):
+        yield {"delta": ""}
+        yield {"usage": {"prompt_tokens": 0, "completion_tokens": 0}}
 
 
 def check(name: str, cond: bool, detail: str = "") -> None:
@@ -135,10 +163,35 @@ def test_bug2_resolved_thread_not_open() -> None:
           context2.count("Chiếc chuông bạc bí ẩn") == 1)
 
 
+async def test_bug3_edit_receives_premise() -> None:
+    """Lỗi 3: prompt biên tập phải nhận được premise."""
+    from app.models import ChapterOutlineItem, Premise  # noqa: E402
+    from app.pipeline import edit as edit_mod  # noqa: E402
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+    client = CapturingEditClient()
+    premise = Premise(**FAKE_PREMISE)
+    chapter = ChapterOutlineItem(**FAKE_OUTLINE["chapters"][0])
+    report = await edit_mod.run_edit(
+        client, config.DB_PATH, 1, None, "", chapter, "nội dung chương",
+        premise=premise)
+    check("biên tập vẫn trả báo cáo", report.ban_sua != "")
+    check("prompt biên tập chứa logline premise",
+          "Gà trống Gô bị cáo bắt" in client.last_user)
+    check("prompt biên tập chứa chủ đề premise",
+          "Tình bạn và lòng dũng cảm" in client.last_user)
+    check("prompt biên tập chứa giọng văn premise",
+          "hài hước, ấm áp" in client.last_user)
+    text = render(load_prompt("edit"), bible_json="{}",
+                  tom_tat_truoc="", chuong_json="{}",
+                  noi_dung_chuong="x", premise_json="{}")
+    check("prompt edit render đủ biến (kể cả premise)", "{{" not in text)
+
+
 async def main() -> None:
     test_bug0_env_fallback()
     await test_bug1_apply_edit_keeps_memory()
     test_bug2_resolved_thread_not_open()
+    await test_bug3_edit_receives_premise()
     print("\nTất cả test v0.2.2 đều đạt.")
 
 
