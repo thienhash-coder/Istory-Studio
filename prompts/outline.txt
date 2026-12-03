@@ -28,4 +28,5 @@ Yêu cầu:
 - Chương đầu mở đầu hấp dẫn (vào thẳng tình huống, không kể lể lai lịch dài dòng).
 - Chương cuối mới được kết truyện; các chương trước kết bằng câu hỏi mở hoặc biến cố mới, CẤM kết truyện sớm.
 - Diễn biến mỗi chương 3-5 gạch đầu dòng, cụ thể (ai làm gì, ở đâu, hậu quả gì), không chung chung.
+- Cách xưng hô, khoảng cách di chuyển và cách gọi các phe phải NHẤT QUÁN xuyên suốt các chương: nhân vật xưng hô với nhau một kiểu từ đầu tới cuối, đi từ địa điểm A sang B mất thời gian hợp lý và ổn định, mỗi phe chỉ có một tên gọi cố định. Các quy ước này sẽ được chốt trong Story Bible sau — outline phải đặt nền nhất quán để bible chốt theo, không để mỗi chương một kiểu.
 - Giữ nhất quán với premise: nhân vật, bối cảnh, giọng văn, ngôi kể.

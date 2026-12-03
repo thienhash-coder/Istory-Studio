@@ -120,16 +120,23 @@ class FakeClient:
     async def generate(self, system, user, expect_json=False,
                        temperature=0.7):
         text = user.lower()
+        # Thứ tự này quan trọng: prompt đã render chứa cả JSON của các
+        # bước khác (vd prompt bible chứa nguyên outline_json nên có
+        # "tong_so_chuong"), nên phải đối chiếu theo câu mở đầu riêng
+        # của từng bước — "lập story bible", "lập outline" — rồi mới
+        # tới các dấu hiệu khác ("beat", "tóm tắt chương").
         if "biên tập" in text:
             payload = FAKE_EDIT
-        elif "bible" in text:
+        elif "lập story bible" in text:
             payload = FAKE_BIBLE
+        elif "lập outline" in text:
+            payload = FAKE_OUTLINE
         elif "beat" in text:
             payload = FAKE_BEATS
-        elif "outline" in text:
-            payload = FAKE_OUTLINE
         elif "tóm tắt chương" in text:
             payload = FAKE_SUMMARY
+        elif "nhan_vat" in text:
+            payload = FAKE_BIBLE
         else:
             payload = FAKE_PREMISE
         return LLMResult(text=json.dumps(payload, ensure_ascii=False),

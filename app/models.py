@@ -69,6 +69,18 @@ class Bible(BaseModel):
         description="Quy tắc thế giới không được phá vỡ (vd: phép thuật có giới hạn gì)")
     phong_cach_ke: str = Field(
         default="", description="Phong cách kể bổ sung ngoài giọng văn trong premise")
+    quy_uoc_hoi_thoai: str = Field(
+        default="",
+        description="Quy ước hội thoại: cách xưng hô giữa các nhân vật, "
+                    "từ ngữ kiêng kỵ, cách gọi các phe")
+    bo_cuc_khong_gian: str = Field(
+        default="",
+        description="Bố cục không gian: khoảng cách giữa các địa điểm "
+                    "chính (vd: làng tới hang cáo mất một ngày đường)")
+    cach_goi_cac_phe: str = Field(
+        default="",
+        description="Cách gọi các phe/nhóm trong truyện (vd: phe làng gọi "
+                    "là 'dân làng', phe cáo gọi là 'bầy cáo')")
 
 
 class TrangThaiNhanVat(BaseModel):

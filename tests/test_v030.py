@@ -427,6 +427,75 @@ def test_item6_edit_extra_checks() -> None:
           "khoảng cách nghe/thấy" in rendered)
 
 
+NEW_FIELDS_BIBLE = dict(FAKE_BIBLE, **{
+    "quy_uoc_hoi_thoai":
+        "Người làng xưng 'tôi - ông/bà'; Gô xưng 'ta' với Vàng; "
+        "không ai được gọi Cáo là 'bạn'.",
+    "bo_cuc_khong_gian":
+        "Nhà bà Tư tới bờ sông mất nửa giờ đi bộ; hang cáo cách làng "
+        "một ngày đường qua rừng tre.",
+    "cach_goi_cac_phe":
+        "Phe làng gọi là 'dân làng'; phe cáo gọi là 'bầy cáo'; "
+        "không gọi cáo là 'thú rừng' chung chung.",
+})
+
+
+def test_item7_bible_new_fields() -> None:
+    """Mục 7: Bible có thêm quy_uoc_hoi_thoai, bo_cuc_khong_gian,
+    cach_goi_cac_phe — bible mới có ba trường này validate + lưu/đọc
+    lại được; bible cũ thiếu ba trường vẫn load được nhờ mặc định."""
+    from app.models import Bible  # noqa: E402
+
+    bible = Bible.model_validate(NEW_FIELDS_BIBLE)
+    check("bible có ba trường quy ước mới",
+          "xưng 'ta'" in bible.quy_uoc_hoi_thoai
+          and "nửa giờ đi bộ" in bible.bo_cuc_khong_gian
+          and "bầy cáo" in bible.cach_goi_cac_phe,
+          f"({bible.quy_uoc_hoi_thoai})")
+    project_id = make_project_with_chapter(" ".join(["chữ"] * 60), None)
+    db.update_project_json(config.DB_PATH, project_id, "bible_json",
+                           bible.model_dump())
+    saved = db.get_project(config.DB_PATH, project_id)
+    check("bible lưu/đọc lại từ DB giữ ba trường mới",
+          "bầy cáo" in (saved["bible_json"] or ""),
+          f"({saved['bible_json'][:200]})")
+    old = Bible.model_validate(FAKE_BIBLE)
+    check("bible cũ thiếu ba trường vẫn validate (mặc định rỗng)",
+          old.quy_uoc_hoi_thoai == ""
+          and old.bo_cuc_khong_gian == ""
+          and old.cach_goi_cac_phe == "")
+
+
+def test_item7_bible_outline_prompts_ask_conventions() -> None:
+    """Mục 7: prompt bible yêu cầu AI tạo ba trường quy ước mới;
+    prompt outline yêu cầu dùng cách xưng hô, khoảng cách di chuyển
+    và cách gọi các phe nhất quán (các quy ước này sẽ được chốt trong
+    bible vì outline tạo trước bible)."""
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+
+    bible_rendered = render(
+        load_prompt("bible"),
+        premise_json="{}",
+        outline_json="{}",
+        the_loai="thiếu nhi")
+    for field in ("quy_uoc_hoi_thoai", "bo_cuc_khong_gian",
+                  "cach_goi_cac_phe"):
+        check(f"prompt bible yêu cầu tạo trường {field}",
+              field in bible_rendered)
+    outline_rendered = render(
+        load_prompt("outline"),
+        premise_json="{}",
+        the_loai="thiếu nhi",
+        tong_so_chuong="3",
+        so_tu_moi_chuong="2000")
+    check("prompt outline yêu cầu cách xưng hô nhất quán",
+          "cách xưng hô" in outline_rendered.lower())
+    check("prompt outline yêu cầu khoảng cách di chuyển nhất quán",
+          "khoảng cách di chuyển" in outline_rendered.lower())
+    check("prompt outline yêu cầu cách gọi các phe nhất quán",
+          "cách gọi các phe" in outline_rendered.lower())
+
+
 def main() -> None:
     test_item1_refresh_memory_endpoint()
     test_item1_refresh_memory_chua_viet()
@@ -437,6 +506,8 @@ def main() -> None:
     test_item4_memory_rules_threads_only()
     test_item5_draft_priority_rules()
     test_item6_edit_extra_checks()
+    test_item7_bible_new_fields()
+    test_item7_bible_outline_prompts_ask_conventions()
     print("\nTất cả test v0.3.0 đều đạt.")
 
 
