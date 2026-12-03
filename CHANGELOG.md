@@ -2,6 +2,71 @@
 
 Mỗi đợt sửa ghi một mục: lỗi gì, sửa ở file nào.
 
+## v0.3.0 — 2026-12-03 (đợt theo yêu cầu của Thiên, tách CODE/PROMPT)
+
+CODE:
+- Mục 1 — Thêm nút "Cập nhật lại bộ nhớ" cho từng chương: endpoint
+  mới POST /api/projects/{id}/chapters/{n}/refresh-memory chạy lại
+  run_summary cho phiên bản mới nhất và ghi đè summary_json (dùng
+  sau khi sửa tay/áp dụng bản sửa); nút ở khu vực xem chương, chạy
+  xong hiện tóm tắt mới và thông báo đã cập nhật — `app/main.py`,
+  `static/index.html`, `static/app.js`, `tests/test_v030.py`,
+  `tests/test_appjs_checks.js`
+- Mục 2 — Thêm bước "Đối chiếu outline với bible" ngay sau khi tạo
+  bible: gọi AI so sánh, trả danh sách mâu thuẫn (chi tiết A trong
+  outline trái với chi tiết B trong bible), hiển thị trên giao diện
+  để sửa trước khi viết chương — prompt mới `prompts/crosscheck.txt`,
+  model mới MauThuan/CrossCheckReport trong `app/models.py`, pipeline
+  mới `app/pipeline/crosscheck.py` (dùng call_json, tự sửa khi JSON
+  hỏng), endpoint POST /api/projects/{id}/crosscheck (thiếu bible thì
+  báo rõ), giao diện sau mục bible — `app/main.py`,
+  `static/index.html`, `static/app.js`, `tests/test_v030.py`,
+  `tests/test_appjs_checks.js`
+- Mục 3 — ChapterSummary thêm trang_thai_cuoi_chuong (trạng thái cuối
+  chương: vị trí, thương tích, trang phục/trang bị, ai bị bắt/chết/
+  còn sống — kiểu chuỗi mô tả) và mau_thuan_phat_hien (danh sách chi
+  tiết trái với chương trước); cả hai có giá trị mặc định ("" và [])
+  nên tóm tắt cũ vẫn validate được; memory.txt yêu cầu AI điền hai
+  trường này; build_previous_context đưa trang_thai_cuoi_chuong của
+  chương trước vào prompt viết chương sau — `app/models.py`,
+  `prompts/memory.txt`, `app/pipeline/memory.py`, `tests/test_v030.py`
+
+PROMPT:
+- Mục 4 — memory.txt: tinh_tiet CHỈ gồm tình tiết cốt truyện (mối đe
+  dọa, bí mật, lời hứa), KHÔNG ghi thương tích, vật mang theo hay
+  tình huống đang diễn ra (những thứ đó thuộc về
+  trang_thai_cuoi_chuong); trích dẫn trong tóm tắt phải nguyên văn từ
+  chương, không paraphrase — `prompts/memory.txt`,
+  `tests/test_v030.py`
+- Mục 5 — draft_chapter.txt: thứ tự ưu tiên khi xung đột là (1) sự
+  kiện đã xảy ra ở chương trước, (2) bible, (3) outline — outline
+  trái thì điều chỉnh nhẹ cho nhất quán thay vì làm theo outline;
+  nhân vật có vai trò ở chương sau không được bị bắt/chết/biến mất ở
+  chương này trừ khi outline nói rõ; không dùng câu cửa miệng mẫu
+  trong bible nếu mâu thuẫn với hoàn cảnh; mỗi chương ít nhất một mốc
+  thời gian theo bible — `prompts/draft_chapter.txt`,
+  `tests/test_v030.py`
+- Mục 6 — edit.txt: thêm mục kiểm tra nhất quán với outline và bible
+  (trang bị, địa hình, mức nước, quy ước hội thoại, mốc thời gian,
+  nhân vật xuất hiện đúng chương) và lỗi nội tại (tư thế cơ thể,
+  khoảng cách nghe/thấy) — `prompts/edit.txt`, `tests/test_v030.py`
+- Mục 7 — bible.txt và outline.txt: thêm quy_uoc_hoi_thoai,
+  bo_cuc_khong_gian (khoảng cách giữa các địa điểm), cach_goi_cac_phe
+  — ba trường mới trong model Bible (kiểu chuỗi, có mặc định nên
+  bible cũ vẫn validate được); bible.txt yêu cầu AI tạo ba trường
+  này; outline.txt yêu cầu cách xưng hô, khoảng cách di chuyển và
+  cách gọi các phe nhất quán xuyên suốt (quy ước sẽ được chốt trong
+  bible vì outline tạo trước bible). Sửa kèm: FakeClient trong
+  test_phase2 đối chiếu theo câu mở đầu riêng của từng bước ("lập
+  story bible", "lập outline") thay vì từ khóa chung — prompt đã
+  render chứa cả JSON của bước khác nên đối chiếu từ khóa chung trả
+  nhầm (outline nhận bible và ngược lại) — `app/models.py`,
+  `prompts/bible.txt`, `prompts/outline.txt`, `tests/test_v030.py`,
+  `tests/test_phase2.py`
+- Test mới: `tests/test_v030.py` (tái hiện cả 7 mục, chạy offline),
+  mở rộng `tests/test_appjs_checks.js` (nút cập nhật bộ nhớ, nút đối
+  chiếu outline-bible).
+
 ## v0.2.5 — 2026-12-03 (sửa 2 mục theo review của Claude trên v0.2.4)
 
 - Mục 1 — Hồi quy: cảnh báo cắt cụt bị xóa ngay khi viết xong —
