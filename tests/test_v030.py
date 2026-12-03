@@ -331,6 +331,37 @@ def test_item3_memory_prompt_asks_new_fields() -> None:
           "mau_thuan_phat_hien" in rendered)
 
 
+def test_item4_memory_rules_threads_only() -> None:
+    """Mục 4: memory.txt quy định tinh_tiet CHỈ gồm tình tiết cốt
+    truyện (mối đe dọa, bí mật, lời hứa) — KHÔNG ghi thương tích, vật
+    mang theo hay tình huống đang diễn ra (những thứ đó thuộc về
+    trang_thai_cuoi_chuong); trích dẫn phải nguyên văn, không
+    paraphrase."""
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+
+    rendered = render(
+        load_prompt("memory"),
+        tom_tat_truoc_json="[]",
+        so_chuong="1",
+        noi_dung_chuong="nội dung chương 1")
+    check("tinh_tiet chỉ gồm tình tiết cốt truyện",
+          "chỉ gồm tình tiết cốt truyện" in rendered)
+    for kind in ("mối đe dọa", "bí mật", "lời hứa"):
+        check(f"tinh_tiet gồm '{kind}'",
+              kind in rendered)
+    check("tinh_tiet KHÔNG ghi thương tích",
+          "KHÔNG ghi" in rendered and "thương tích" in rendered)
+    check("vật mang theo và tình huống đang diễn ra thuộc về "
+          "trang_thai_cuoi_chuong",
+          "vật mang theo" in rendered
+          and "tình huống đang diễn ra" in rendered
+          and 'thuộc về "trang_thai_cuoi_chuong"' in rendered)
+    check("trích dẫn phải nguyên văn từ chương",
+          "nguyên văn" in rendered)
+    check("trích dẫn không được paraphrase",
+          "không paraphrase" in rendered)
+
+
 def main() -> None:
     test_item1_refresh_memory_endpoint()
     test_item1_refresh_memory_chua_viet()
@@ -338,6 +369,7 @@ def main() -> None:
     test_item2_crosscheck_endpoint()
     test_item3_summary_new_fields()
     test_item3_memory_prompt_asks_new_fields()
+    test_item4_memory_rules_threads_only()
     print("\nTất cả test v0.3.0 đều đạt.")
 
 

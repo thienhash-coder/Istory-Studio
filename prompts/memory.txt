@@ -22,6 +22,8 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
 }
 
 Yêu cầu:
+- "tinh_tiet" chỉ gồm tình tiết cốt truyện: mối đe dọa, bí mật, lời hứa — những thứ cần được giải quyết ở chương sau. KHÔNG ghi vào "tinh_tiet": thương tích, vật mang theo, tình huống đang diễn ra — những thứ đó thuộc về "trang_thai_cuoi_chuong".
+- Trích dẫn trong tóm tắt phải nguyên văn từ chương, không paraphrase: ghi đúng câu chữ trong chương (tên nhân vật, địa điểm, con số, lời thoại quan trọng) thay vì diễn đạt lại theo ý mình.
 - "tinh_tiet" phải GỘP cả tình tiết từ các chương trước: tình tiết đã giải quyết ở chương này thì đổi sang "da_giai_quyet", tình tiết chưa giải quyết thì giữ "da_gieo", cộng thêm tình tiết mới chương này gieo ra.
 - "trang_thai_cuoi_chuong" ghi đúng trạng thái CUỐI chương: vị trí từng nhân vật, thương tích, trang phục/trang bị, ai bị bắt/chết/còn sống — chương sau viết tiếp phải giữ đúng các trạng thái này, không tự ý đổi.
 - "mau_thuan_phat_hien" liệt kê mọi chi tiết trong chương này trái với chương trước (tính cách, trang bị, địa điểm, khả năng) — nếu không có thì ghi [].
