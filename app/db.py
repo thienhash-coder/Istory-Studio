@@ -126,19 +126,23 @@ def save_chapter(db_path: str | None, project_id: int, number: int,
                  title: str, beats_json: str, content: str,
                  word_count: int) -> int:
     """Lưu chương mới. Viết lại cùng số chương thì tăng version, giữ bản
-    cũ (lịch sử phiên bản xem ở giai đoạn giao diện đầy đủ)."""
+    cũ (lịch sử phiên bản xem ở giai đoạn giao diện đầy đủ). Version mới
+    kế thừa summary_json của bản trước để chương không biến mất khỏi bộ
+    nhớ sau khi viết lại hay áp dụng bản sửa (xem get_summaries)."""
     with connect(db_path) as conn:
         row = conn.execute(
-            "SELECT MAX(version) AS v FROM chapters"
-            " WHERE project_id = ? AND number = ?",
+            "SELECT version, summary_json FROM chapters"
+            " WHERE project_id = ? AND number = ?"
+            " ORDER BY version DESC LIMIT 1",
             (project_id, number)).fetchone()
-        version = (row["v"] or 0) + 1
+        version = (row["version"] + 1) if row else 1
+        summary_json = row["summary_json"] if row else ""
         cur = conn.execute(
             "INSERT INTO chapters (project_id, number, title, beats_json,"
-            " content, word_count, version, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            " content, word_count, version, summary_json, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (project_id, number, title, beats_json, content, word_count,
-             version, _now()))
+             version, summary_json, _now()))
         return cur.lastrowid
 
 
