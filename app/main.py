@@ -144,7 +144,14 @@ def _friendly_error(exc: Exception) -> HTTPException:
         elif exc.status == 404:
             msg = "Model không tồn tại — kiểm tra lại ô Model trong mục Cài đặt."
         elif exc.status == 429:
-            msg = "Hết lượt gọi / quá giới hạn — thử lại sau ít phút."
+            # base.py đã kèm thời gian chờ thật ("Hết lượt gọi API, thử
+            # lại sau 24 giờ") khi server gửi Retry-After quá lớn — giữ
+            # nguyên câu đó, đừng thay bằng câu cố định "ít phút" kẻo
+            # người dùng hết quota ngày bị dẫn dắt sai (mục 2, v0.2.5).
+            if "Hết lượt gọi API" in exc.message:
+                msg = exc.message
+            else:
+                msg = "Hết lượt gọi / quá giới hạn — thử lại sau ít phút."
         elif exc.status == 0:
             msg = f"Lỗi mạng: {exc.message[:200]}"
         else:
