@@ -362,6 +362,42 @@ def test_item4_memory_rules_threads_only() -> None:
           "không paraphrase" in rendered)
 
 
+def test_item5_draft_priority_rules() -> None:
+    """Mục 5: draft_chapter.txt thêm quy tắc ưu tiên khi xung đột
+    (chương trước > bible > outline), bảo vệ nhân vật còn vai ở
+    chương sau, không dùng câu cửa miệng mâu thuẫn hoàn cảnh, mỗi
+    chương ít nhất một mốc thời gian theo bible."""
+    from app.pipeline.prompts import load_prompt, render  # noqa: E402
+
+    rendered = render(
+        load_prompt("draft_chapter"),
+        premise_json="{}",
+        chuong_json="{}",
+        beats_json="{}",
+        so_tu_muc_tieu="2000",
+        bible_json="{}",
+        tom_tat_truoc="(chương đầu tiên)")
+    check("có thứ tự ưu tiên khi xung đột",
+          "thứ tự ưu tiên" in rendered.lower())
+    check("ưu tiên 1 là sự kiện đã xảy ra ở chương trước",
+          "(1) sự kiện đã xảy ra ở chương trước" in rendered)
+    check("ưu tiên 2 là bible, ưu tiên 3 là outline",
+          "(2) bible" in rendered and "(3) outline" in rendered)
+    check("outline trái thì điều chỉnh nhẹ thay vì làm theo outline",
+          "điều chỉnh nhẹ cho nhất quán thay vì làm theo outline"
+          in rendered)
+    check("nhân vật còn vai ở chương sau không được bị bắt/chết/"
+          "biến mất trừ khi outline nói",
+          "không được bị bắt" in rendered
+          and "trừ khi outline nói" in rendered)
+    check("không dùng câu cửa miệng mẫu nếu mâu thuẫn với hoàn cảnh",
+          "câu cửa miệng" in rendered
+          and "mâu thuẫn với hoàn cảnh" in rendered)
+    check("mỗi chương ít nhất một mốc thời gian theo bible",
+          "ít nhất một mốc thời gian" in rendered
+          and "theo bible" in rendered)
+
+
 def main() -> None:
     test_item1_refresh_memory_endpoint()
     test_item1_refresh_memory_chua_viet()
@@ -370,6 +406,7 @@ def main() -> None:
     test_item3_summary_new_fields()
     test_item3_memory_prompt_asks_new_fields()
     test_item4_memory_rules_threads_only()
+    test_item5_draft_priority_rules()
     print("\nTất cả test v0.3.0 đều đạt.")
 
 

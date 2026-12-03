@@ -26,3 +26,7 @@ QUY TẮC VIẾT — BẮT BUỘC:
 6. Giữ nhất quán với premise, bible và tóm tắt các chương trước: nhân vật, bối cảnh, quan hệ, sự kiện đã xảy ra không được tự ý thay đổi.
 7. Kết chương đúng như "ket_chuong" trong outline: mở ra điều mới, không đóng truyện.
 8. Viết bằng tiếng Việt, đúng chính tả, dấu câu chuẩn. Tiêu đề chương viết ở dòng đầu tiên.
+9. Thứ tự ưu tiên khi xung đột: (1) sự kiện đã xảy ra ở chương trước, (2) bible, (3) outline. Nếu outline trái với (1) hoặc (2) thì điều chỉnh nhẹ cho nhất quán thay vì làm theo outline — vd outline viết nhân vật ở địa điểm A nhưng chương trước đã đưa nhân vật đó sang địa điểm B thì viết theo chương trước, không theo outline.
+10. Nhân vật có vai trò ở chương sau không được bị bắt/chết/biến mất ở chương này trừ khi outline nói rõ — nếu outline chương này không ghi nhân vật đó bị bắt/chết/biến mất thì nhân vật đó phải còn nguyên vẹn (còn sống, còn tự do, còn xuất hiện được) ở cuối chương.
+11. Không dùng câu cửa miệng mẫu trong bible nếu nó mâu thuẫn với hoàn cảnh: vd nhân vật đang bị thương nặng thì không nói câu khoe khoang thường ngày; nhân vật đang trốn thì không nói to. Chỉ dùng câu cửa miệng khi hoàn cảnh cho phép.
+12. Mỗi chương phải có ít nhất một mốc thời gian theo bible (giờ trong ngày, ngày tháng, mùa — đúng quy ước thời gian trong bible), để các chương sau biết chương này xảy ra lúc nào.
