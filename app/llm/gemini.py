@@ -18,9 +18,15 @@ from collections.abc import AsyncIterator
 import httpx
 
 from .base import (ApiError, LLMClient, LLMResult, RETRIABLE, make_client,
-                   retry_delay, with_retry)
+                   parse_retry_after, retry_delay, with_retry)
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+# Giãn cách dùng CHUNG cho mọi client Gemini (mức module): factory tạo
+# client mới cho mỗi lần gọi nên lưu theo từng client thì khoảng chờ
+# giữa lúc viết chương và lúc tóm tắt không có tác dụng.
+_LAST_CALL = 0.0
+_PACE_LOCK = asyncio.Lock()
 
 
 class GeminiClient(LLMClient):
@@ -34,16 +40,15 @@ class GeminiClient(LLMClient):
         # Không truyền thì giữ 8192 như trước; factory luôn truyền giá
         # trị từ config (mặc định 32768).
         self.max_output_tokens = max_output_tokens or 8192
-        self._last_call = 0.0
-        self._pace_lock = asyncio.Lock()
 
     async def _pace(self) -> None:
-        """Chờ đủ lâu từ lần gọi trước trên cùng client."""
-        async with self._pace_lock:
-            wait = self.min_interval - (time.time() - self._last_call)
+        """Chờ đủ lâu từ lần gọi Gemini gần nhất (chung mọi client)."""
+        global _LAST_CALL
+        async with _PACE_LOCK:
+            wait = self.min_interval - (time.time() - _LAST_CALL)
             if wait > 0:
                 await asyncio.sleep(wait)
-            self._last_call = time.time()
+            _LAST_CALL = time.time()
 
     def _headers(self) -> dict:
         return {"x-goog-api-key": self.api_key,
@@ -90,7 +95,8 @@ class GeminiClient(LLMClient):
                                          json=body)
             if resp.status_code != 200:
                 raise ApiError(resp.status_code,
-                               resp.text[:500])
+                               resp.text[:500],
+                               parse_retry_after(resp.headers))
             payload = resp.json()
             prompt_tokens, completion_tokens = self._extract_usage(payload)
             return LLMResult(
@@ -121,7 +127,8 @@ class GeminiClient(LLMClient):
                 if (exc.status not in RETRIABLE or yielded_any
                         or attempt == 2):
                     raise
-                await asyncio.sleep(retry_delay(exc.status, attempt))
+                await asyncio.sleep(
+                    retry_delay(exc.status, attempt, exc.retry_after))
             except (httpx.TransportError, httpx.TimeoutException) as exc:
                 if yielded_any or attempt == 2:
                     raise ApiError(0, f"Lỗi mạng: {exc}") from exc
@@ -145,7 +152,8 @@ class GeminiClient(LLMClient):
                 if resp.status_code != 200:
                     detail = await resp.aread()
                     raise ApiError(resp.status_code,
-                                   detail[:500].decode("utf-8", "replace"))
+                                   detail[:500].decode("utf-8", "replace"),
+                                   parse_retry_after(resp.headers))
                 async for line in resp.aiter_lines():
                     if not line.startswith("data:"):
                         continue

@@ -327,11 +327,125 @@ async def test_item3_clients_use_configured_max() -> None:
             os.environ["ISTORY_GEMINI_MAX_OUTPUT_TOKENS"] = saved_max
 
 
+async def test_item4_shared_pacing_and_retry_after() -> None:
+    """Mục 4: giãn cách Gemini dùng chung cho mọi client (không theo từng
+    client), 429 đọc header Retry-After để chờ đúng thời gian."""
+    from app.llm import base as base_mod  # noqa: E402
+    from app.llm import gemini as gm_mod  # noqa: E402
+    from app.llm.base import ApiError, parse_retry_after  # noqa: E402
+
+    real_sleep = asyncio.sleep
+
+    # --- 4a: hai client khác nhau vẫn chung một đồng hồ giãn cách ---
+    class FakeClock:
+        def __init__(self):
+            self.now = 1000.0
+
+        def time(self):
+            return self.now
+
+    recorded: list[float] = []
+
+    async def fake_sleep(delay: float) -> None:
+        recorded.append(delay)
+
+    real_time = gm_mod.time
+    fake_clock = FakeClock()
+    try:
+        gm_mod.time = fake_clock  # type: ignore[method-assign]
+        gm_mod.asyncio.sleep = fake_sleep  # type: ignore[method-assign]
+        gm_mod._LAST_CALL = 0.0
+        c1 = gm_mod.GeminiClient("k", "m", min_interval=5.0)
+        c2 = gm_mod.GeminiClient("k", "m", min_interval=5.0)
+        await c1._pace()
+        check("client Gemini đầu tiên không phải chờ giãn cách",
+              recorded == [], f"({recorded})")
+        await c2._pace()
+        check("client Gemini thứ hai chờ đủ 5s (chung đồng hồ)",
+              recorded == [5], f"({recorded})")
+    finally:
+        gm_mod.time = real_time  # type: ignore[method-assign]
+        gm_mod.asyncio.sleep = real_sleep  # type: ignore[method-assign]
+        gm_mod._LAST_CALL = 0.0
+
+    # --- 4b: parse Retry-After ---
+    check("parse Retry-After dạng giây",
+          parse_retry_after({"retry-after": "120"}) == 120.0)
+    check("không có Retry-After thì None",
+          parse_retry_after({}) is None)
+    check("Retry-After lỗi chữ thì None",
+          parse_retry_after({"Retry-After": "abc"}) is None)
+
+    # --- 4c: with_retry chờ đúng Retry-After khi 429 ---
+    recorded.clear()
+    base_mod.asyncio.sleep = fake_sleep  # type: ignore[method-assign]
+    try:
+        calls = {"n": 0}
+
+        async def flaky():
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise ApiError(429, "rate limit", retry_after=2.0)
+            return "ok"
+
+        result = await base_mod.with_retry(flaky)
+        check("with_retry chờ đúng Retry-After (2s, 2s) khi 429",
+              result == "ok" and recorded == [2.0, 2.0], f"({recorded})")
+        recorded.clear()
+        calls["n"] = 0
+
+        async def flaky_no_header():
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise ApiError(429, "rate limit")
+            return "ok"
+
+        await base_mod.with_retry(flaky_no_header)
+        check("429 không có Retry-After thì chờ 5s rồi 10s như cũ",
+              recorded == [5, 10], f"({recorded})")
+    finally:
+        base_mod.asyncio.sleep = real_sleep  # type: ignore[method-assign]
+
+    # --- 4d: stream 429 kèm header Retry-After thì chờ đúng số giây ---
+    import httpx  # noqa: E402
+    from app.llm.base import make_client as real_make_client  # noqa: E402
+    attempts = {"n": 0}
+    sse_ok = ('data: {"candidates": [{"content": {"parts": [{"text": "chữ "}]},'
+              ' "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 5,'
+              ' "candidatesTokenCount": 3}}\n')
+
+    def handler(req):
+        attempts["n"] += 1
+        if attempts["n"] < 3:
+            return httpx.Response(429, headers={"Retry-After": "3"},
+                                  content=b"rate limit")
+        return httpx.Response(200, content=sse_ok.encode())
+
+    gm_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler))
+    try:
+        recorded.clear()
+        base_mod.asyncio.sleep = fake_sleep  # type: ignore[method-assign]
+        gm_mod._LAST_CALL = 0.0
+        client = gm_mod.GeminiClient("key-gia", "fake-model", min_interval=0)
+        events = [e async for e in client.generate_stream("sys", "user")]
+        check("Gemini stream chờ đúng Retry-After 3s mỗi lần 429",
+              recorded == [3, 3], f"({recorded})")
+        check("Gemini stream thử lại sau 429 và nhận đủ chữ",
+              any(e.get("delta") == "chữ " for e in events)
+              and attempts["n"] == 3)
+    finally:
+        gm_mod.make_client = real_make_client
+        base_mod.asyncio.sleep = real_sleep  # type: ignore[method-assign]
+        gm_mod._LAST_CALL = 0.0
+
+
 async def main() -> None:
     await test_item2_no_repair_when_truncated()
     test_item2_no_summary_when_truncated()
     test_item3_max_tokens_config()
     await test_item3_clients_use_configured_max()
+    await test_item4_shared_pacing_and_retry_after()
     print("\nTất cả test v0.2.3 đều đạt.")
 
 

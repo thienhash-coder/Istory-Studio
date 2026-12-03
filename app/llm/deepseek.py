@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from .base import (ApiError, LLMClient, LLMResult, RETRIABLE, make_client,
-                   retry_delay, with_retry)
+                   parse_retry_after, retry_delay, with_retry)
 
 BASE_URL = "https://api.deepseek.com/v1"
 
@@ -51,7 +51,8 @@ class DeepSeekClient(LLMClient):
                 resp = await client.post(url, headers=self._headers(),
                                          json=body)
             if resp.status_code != 200:
-                raise ApiError(resp.status_code, resp.text[:500])
+                raise ApiError(resp.status_code, resp.text[:500],
+                               parse_retry_after(resp.headers))
             payload = resp.json()
             try:
                 text = payload["choices"][0]["message"]["content"]
@@ -88,7 +89,8 @@ class DeepSeekClient(LLMClient):
                 if (exc.status not in RETRIABLE or yielded_any
                         or attempt == 2):
                     raise
-                await asyncio.sleep(retry_delay(exc.status, attempt))
+                await asyncio.sleep(
+                    retry_delay(exc.status, attempt, exc.retry_after))
             except (httpx.TransportError, httpx.TimeoutException) as exc:
                 if yielded_any or attempt == 2:
                     raise ApiError(0, f"Lỗi mạng: {exc}") from exc
@@ -117,7 +119,8 @@ class DeepSeekClient(LLMClient):
                 if resp.status_code != 200:
                     detail = await resp.aread()
                     raise ApiError(resp.status_code,
-                                   detail[:500].decode("utf-8", "replace"))
+                                   detail[:500].decode("utf-8", "replace"),
+                                   parse_retry_after(resp.headers))
                 async for line in resp.aiter_lines():
                     if not line.startswith("data:"):
                         continue

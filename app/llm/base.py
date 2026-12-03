@@ -15,12 +15,15 @@ import httpx
 
 
 class ApiError(Exception):
-    """Lỗi HTTP từ nhà cung cấp. status 0 = lỗi mạng/timeout."""
+    """Lỗi HTTP từ nhà cung cấp. status 0 = lỗi mạng/timeout.
+    retry_after (giây) lấy từ header Retry-After của server khi có."""
 
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str,
+                 retry_after: float | None = None):
         super().__init__(message)
         self.status = status
         self.message = message
+        self.retry_after = retry_after
 
 
 @dataclass
@@ -40,13 +43,46 @@ class LLMResult:
 RETRIABLE = {0, 429, 500, 502, 503, 504}
 
 
-def retry_delay(status: int, attempt: int) -> float:
+def parse_retry_after(headers) -> float | None:
+    """Đọc header Retry-After -> số giây nên chờ. Hỗ trợ dạng số giây
+    ("120") và dạng ngày HTTP. Trả None nếu không có hoặc đọc không được."""
+    try:
+        raw = headers.get("retry-after")
+    except Exception:  # noqa: BLE001 - headers lạ thì coi như không có
+        return None
+    if raw is None:
+        return None
+    raw = str(raw).strip()
+    try:
+        value = float(raw)
+        return value if value >= 0 else None
+    except ValueError:
+        pass
+    try:
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+        moment = parsedate_to_datetime(raw)
+        if moment is None:
+            return None
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return max(0.0,
+                   (moment - datetime.now(timezone.utc)).total_seconds())
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def retry_delay(status: int, attempt: int,
+                retry_after: float | None = None) -> float:
     """Thời gian chờ trước lần thử lại thứ attempt (0, 1, ...).
 
-    Lỗi 429 (hết lượt gọi) chờ lâu hơn hẳn: 5s, 10s, 20s — chờ 1-2s
-    rồi gọi lại thì gần như chắc chắn lại dính 429. Lỗi khác: 1s, 2s,
-    4s như trước.
+    Lỗi 429 mà server gửi Retry-After thì chờ đúng số giây đó (thay vì
+    tổng cố định). Không có Retry-After: 429 chờ 5s, 10s, 20s — chờ
+    1-2s rồi gọi lại thì gần như chắc chắn lại dính 429. Lỗi khác:
+    1s, 2s, 4s như trước.
     """
+    if status == 429 and retry_after is not None:
+        return retry_after
     if status == 429:
         return 5 * (2 ** attempt)
     return 2 ** attempt
@@ -81,7 +117,8 @@ async def with_retry(func, attempts: int = 3):
             last_exc = exc
             if exc.status not in RETRIABLE or attempt == attempts - 1:
                 raise
-            await asyncio.sleep(retry_delay(exc.status, attempt))
+            await asyncio.sleep(
+                retry_delay(exc.status, attempt, exc.retry_after))
         except (httpx.TransportError, httpx.TimeoutException) as exc:
             last_exc = ApiError(0, f"Lỗi mạng: {exc}")
             if attempt == attempts - 1:
