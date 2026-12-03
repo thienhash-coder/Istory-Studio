@@ -113,6 +113,9 @@ async function loadChapterView() {
   const ch = (p.chapters || []).find((c) => c.number === currentChapter);
   $("beats-view").innerHTML = "";
   $("edit-view").innerHTML = "";
+  // Xóa cả cảnh báo cắt cụt của chương trước: chỉ writeChapter xóa
+  // (lúc viết xong) thì chuyển sang chương khác vẫn thấy dòng đỏ cũ.
+  $("draft-warning").textContent = "";
   $("btn-apply-edit").classList.add("hidden");
   editedText = null;
   filledText = null;
@@ -440,6 +443,18 @@ $("btn-apply-edit").addEventListener("click", async () => {
   // điền) thì gửi force=true để server cho lưu dù bản sửa ngắn.
   const content = $("draft-text").value;
   const force = filledText !== null && content !== filledText;
+  // Bản sửa quá ngắn nên không tự điền (filledText vẫn là bản gốc,
+  // khác bản sửa editedText): người dùng bấm áp dụng mà chưa sửa gì
+  // trong ô chương thì không có gì để lưu — chặn để không tạo thêm
+  // một phiên bản giống hệt bản gốc (server vẫn lưu vì nội dung bằng
+  // bản gốc nên không bị chặn "quá ngắn").
+  if (filledText !== null && editedText !== null
+      && content === filledText && content !== editedText) {
+    alert("Bản sửa của AI quá ngắn nên chưa được điền vào ô chương. "
+      + "Hãy sửa tay trong ô chương rồi bấm áp dụng, hoặc bấm "
+      + "\"Biên tập chương\" lại.");
+    return;
+  }
   try {
     const res = await api(`/api/projects/${currentProject.id}/chapters/${currentChapter}/apply-edit`, "POST", {
       content,

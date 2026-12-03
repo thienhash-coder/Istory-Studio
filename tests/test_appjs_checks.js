@@ -141,6 +141,11 @@ async function fireClick(id) {
   for (const fn of fns) await fn();
 }
 
+async function fireChange(id) {
+  const fns = (elements[id] || {})._listeners["change"] || [];
+  for (const fn of fns) await fn();
+}
+
 async function waitFor(cond, label, tries = 100) {
   for (let i = 0; i < tries; i++) {
     if (cond()) return true;
@@ -211,9 +216,13 @@ async function testApplyEditForce() {
   // force=true; bấm ngay sau khi AI tự điền (không sửa) thì force=false.
   elements["sel-project"].value = "1";
   await fireClick("btn-load");
+  // Chờ tới khi loadChapterView của lần nạp này chạy xong phần đầu
+  // (đặt currentChapter = 1 và draft-meta "Chương 1 chưa viết.").
+  // Chờ pv-title thì không đủ: test trước đã nạp truyện nên pv-title
+  // có sẵn "#1", waitFor trả về ngay trước khi loadProject kịp chạy.
   const loaded = await waitFor(
-    () => (elements["pv-title"] || { textContent: "" }).textContent
-      .includes("#1"),
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Chương 1 chưa viết."),
     "nạp truyện");
   if (!loaded) return;
   // Giả lập chương gốc 200 từ đang hiện trong ô chương.
@@ -262,12 +271,72 @@ async function testApplyEditForce() {
         `(${JSON.stringify(captured.applyEditBody)})`);
 }
 
+async function testDraftWarningClearedOnChapterSwitch() {
+  // Mục 3 (v0.2.4): chuyển sang chương khác thì ô cảnh báo cắt cụt
+  // của chương trước phải biến mất — mô phỏng chuỗi sự kiện thật:
+  // nạp truyện -> chương 1 bị cắt cụt -> chuyển sang chương 2.
+  elements["sel-project"].value = "1";
+  await fireClick("btn-load");
+  const loaded = await waitFor(
+    () => (elements["pv-title"] || { textContent: "" }).textContent
+      .includes("#1"),
+    "nạp truyện (cảnh báo chương)");
+  if (!loaded) return;
+  const state = { finalText: "" };
+  sandbox.handleDraftEvent(
+    { warning: "Cảnh báo: chương bị cắt cụt do vượt giới hạn token." },
+    1, state);
+  check("chương 1 hiện cảnh báo cắt cụt trước khi chuyển chương",
+        (elements["draft-warning"] || {}).textContent.includes("cắt cụt"));
+  elements["sel-chapter"].value = "2";
+  await fireChange("sel-chapter");
+  const switched = await waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes("Chương 2 chưa viết."),
+    "chuyển sang chương 2");
+  if (!switched) return;
+  check("chuyển sang chương 2 thì ô cảnh báo cắt cụt được xóa",
+        (elements["draft-warning"] || {}).textContent === "",
+        `(${(elements["draft-warning"] || {}).textContent})`);
+}
+
+async function testApplyEditBlockedWhenNothingChanged() {
+  // Ghi chú 2 (v0.2.4): bản sửa quá ngắn nên không tự điền, người dùng
+  // bấm Áp dụng luôn mà chưa sửa gì thì KHÔNG được tạo phiên bản mới
+  // (trước đây server vẫn lưu vì nội dung bằng bản gốc, tạo một bản
+  // giống hệt bản gốc).
+  elements["draft-text"].value = words(200);
+  editReport = {
+    van_de: [{ loai: "lap_tu", mo_ta: "Cụm 'bỗng nhiên' lặp 3 lần",
+               vi_tri: "Đoạn Vàng tỉnh dậy" }],
+    ban_sua: words(55, "sửa"),
+    tom_tat_sua: "Bỏ 2 lần 'bỗng nhiên'.",
+  };
+  await fireClick("btn-edit");
+  check("bản sửa quá ngắn không tự điền (chuẩn bị chặn áp dụng)",
+        elements["draft-text"].value.split(/\s+/)
+          .filter(Boolean).length === 200);
+  captured.applyEditBody = null;
+  const alertsBefore = alerts.length;
+  await fireClick("btn-apply-edit");
+  check("áp dụng khi chưa sửa gì thì không gửi yêu cầu lên server",
+        captured.applyEditBody === null,
+        `(${JSON.stringify(captured.applyEditBody)})`);
+  check("áp dụng khi chưa sửa gì thì báo cho người dùng biết",
+        alerts.length > alertsBefore
+          && alerts.slice(alertsBefore).join(" ")
+            .includes("chưa được điền"),
+        `(${JSON.stringify(alerts.slice(alertsBefore))})`);
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
   await new Promise((r) => setTimeout(r, 50));
   testWarningNotOverwritten();
+  await testDraftWarningClearedOnChapterSwitch();
   await testApplyEditForce();
+  await testApplyEditBlockedWhenNothingChanged();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }
