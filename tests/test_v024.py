@@ -305,6 +305,26 @@ async def test_item4_keep_open_threads_when_new_summary_empty() -> None:
           f"({[t.noi_dung for t in result4.tinh_tiet]})")
 
 
+def test_item5_readme_fixed_address() -> None:
+    """Mục 5 (hướng a): README không còn nói đổi được cổng — địa chỉ
+    chạy cố định 127.0.0.1:8000; .env.example không còn liệt kê
+    ISTORY_HOST/ISTORY_PORT như cài đặt có tác dụng."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        readme = f.read()
+    check("README không còn nói đổi được cổng chạy",
+          "cổng chạy" not in readme)
+    check("README ghi rõ địa chỉ chạy cố định 127.0.0.1:8000",
+          "cố định" in readme and "127.0.0.1:8000" in readme,
+          f"({readme[readme.find('Cấu hình nâng cao'):][:300]!r})")
+    with open(os.path.join(root, ".env.example"),
+              encoding="utf-8") as f:
+        env_example = f.read()
+    check(".env.example không còn ISTORY_HOST/ISTORY_PORT",
+          "ISTORY_HOST=" not in env_example
+          and "ISTORY_PORT=" not in env_example)
+
+
 async def main() -> None:
     test_item1_retry_after_cap()
     await test_item1_with_retry_no_wait_on_huge_retry_after()
@@ -313,6 +333,7 @@ async def main() -> None:
     test_item2_env_example()
     test_item2_factory_default()
     await test_item4_keep_open_threads_when_new_summary_empty()
+    test_item5_readme_fixed_address()
     print("\nTất cả test v0.2.4 đều đạt.")
 
 

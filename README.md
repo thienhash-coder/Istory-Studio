@@ -61,8 +61,10 @@ chmod +x run.sh
 ## Cấu hình nâng cao (không bắt buộc)
 
 Sao chép `.env.example` thành `.env` rồi sửa: đổi provider mặc định,
-model, temperature, cổng chạy. Key API nhập trong giao diện vẫn được ưu
-tiên nếu không đặt biến môi trường.
+model, temperature. Key API nhập trong giao diện vẫn được ưu tiên nếu
+không đặt biến môi trường. Địa chỉ chạy cố định
+http://127.0.0.1:8000 — `run.bat`/`run.sh` không đọc
+`ISTORY_HOST`/`ISTORY_PORT` nên hai biến này không có tác dụng.
 
 ## Chạy test (không cần key thật)
 
