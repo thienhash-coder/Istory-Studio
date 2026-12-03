@@ -470,6 +470,54 @@ def test_item5_apply_edit_force() -> None:
           result["word_count"] == 55 and result["chapter_id"] > 0)
 
 
+def test_item6_dotenv_loaded() -> None:
+    """Mục 6: file .env được nạp bằng load_dotenv (không ghi đè biến môi
+    trường đã có). Chạy trong thư mục tạm với bản sao config.py để không
+    chạm vào file .env thật (nếu có) trong thư mục tool."""
+    import shutil  # noqa: E402
+    import subprocess  # noqa: E402
+    proj_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    tmp = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(tmp, "app"))
+        shutil.copy(os.path.join(proj_dir, "app", "config.py"),
+                    os.path.join(tmp, "app", "config.py"))
+        shutil.copy(os.path.join(proj_dir, "app", "__init__.py"),
+                    os.path.join(tmp, "app", "__init__.py"))
+        with open(os.path.join(tmp, ".env"), "w", encoding="utf-8") as f:
+            f.write("ISTORY_GEMINI_API_KEY=key-tu-file-env\n")
+            f.write("TRUYEN_DEEPSEEK_API_KEY=key-cu-tu-file-env\n")
+        code = (
+            "import sys; sys.path.insert(0, %r);"
+            "from app import config;"
+            "print(config._value('gemini_api_key'));"
+            "print(config._value('deepseek_api_key'))" % tmp
+        )
+        base_env = {k: v for k, v in os.environ.items()
+                    if not k.startswith(("ISTORY_", "TRUYEN_"))}
+        proc = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True,
+            env=base_env, cwd=tmp)
+        check("config trong thư mục tạm chạy được",
+              proc.returncode == 0, f"({proc.stderr[:300]})")
+        check("key Gemini đọc từ file .env",
+              "key-tu-file-env" in proc.stdout, f"({proc.stdout!r})")
+        check("key DeepSeek đọc từ file .env qua dự phòng TRUYEN_*",
+              "key-cu-tu-file-env" in proc.stdout, f"({proc.stdout!r})")
+        # Biến môi trường đã có sẵn không bị .env ghi đè.
+        env2 = dict(base_env)
+        env2["ISTORY_GEMINI_API_KEY"] = "key-tu-moi-truong"
+        proc2 = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True,
+            env=env2, cwd=tmp)
+        check("biến môi trường có sẵn không bị .env ghi đè",
+              "key-tu-moi-truong" in proc2.stdout
+              and "key-tu-file-env" not in proc2.stdout,
+              f"({proc2.stdout!r})")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 async def main() -> None:
     await test_item2_no_repair_when_truncated()
     test_item2_no_summary_when_truncated()
@@ -477,6 +525,7 @@ async def main() -> None:
     await test_item3_clients_use_configured_max()
     await test_item4_shared_pacing_and_retry_after()
     test_item5_apply_edit_force()
+    test_item6_dotenv_loaded()
     print("\nTất cả test v0.2.3 đều đạt.")
 
 

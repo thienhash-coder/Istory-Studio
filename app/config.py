@@ -13,7 +13,15 @@ from __future__ import annotations
 import json
 import os
 
+from dotenv import load_dotenv
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Nạp file .env trong thư mục tool (nếu có) để biến môi trường trong đó
+# có tác dụng — README và .env.example vẫn bảo sao chép thành .env nhưng
+# trước đây không chỗ nào nạp file này. override=False (mặc định): biến
+# môi trường đã có sẵn không bị ghi đè.
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 # Cho phép test trỏ settings/db sang file tạm (tránh làm bẩn thư mục tool).
 SETTINGS_FILE = os.environ.get(
