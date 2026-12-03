@@ -133,6 +133,11 @@ async function fetchStub(path, opts = {}) {
     captured.applyEditBody = JSON.parse(opts.body);
     const words = captured.applyEditBody.content
       .split(/\s+/).filter(Boolean).length;
+    // Server lưu thật: nội dung chương 1 đổi theo bản đã áp dụng.
+    writtenChapters = writtenChapters.map((c) => c.number === 1
+      ? { ...c, content: captured.applyEditBody.content,
+          word_count: words }
+      : c);
     return ok({ chapter_id: 5, word_count: words });
   }
   if (path === "/api/projects/1/chapters/1/refresh-memory"
@@ -191,6 +196,11 @@ async function fetchStub(path, opts = {}) {
 }
 
 const alerts = [];
+// confirm() trong trình duyệt thật: test giả lập để kiểm tra cảnh báo
+// nội dung chưa lưu (mục 1 đợt v0.3.1) — confirmResult điều khiển được
+// từng test (true = người dùng bấm OK, false = bấm Hủy).
+const confirms = [];
+let confirmResult = true;
 const sandbox = {
   document: documentStub,
   fetch: fetchStub,
@@ -200,16 +210,17 @@ const sandbox = {
   setTimeout,
   clearTimeout,
   alert: (msg) => { alerts.push(msg); },
+  confirm: (msg) => { confirms.push(msg); return confirmResult; },
 };
 vm.createContext(sandbox);
 
 async function fireClick(id) {
-  const fns = (elements[id] || {})._listeners["click"] || [];
+  const fns = ((elements[id] || {})._listeners || {})["click"] || [];
   for (const fn of fns) await fn();
 }
 
 async function fireChange(id) {
-  const fns = (elements[id] || {})._listeners["change"] || [];
+  const fns = ((elements[id] || {})._listeners || {})["change"] || [];
   for (const fn of fns) await fn();
 }
 
@@ -486,6 +497,189 @@ async function testCrosscheckButton() {
         `(${view.slice(0, 200)})`);
 }
 
+async function loadProjectFresh(expectMeta) {
+  // Nạp lại truyện và chờ đến khi loadProject MỚI chạy xong. Cần xóa
+  // draft-meta trước vì test trước có thể đã để lại đúng chuỗi đang
+  // chờ, khiến waitFor trả về ngay trong khi lần nạp mới chưa chạy
+  // xong (loadProject chạy xong sẽ ghi đè lại chương đang xem).
+  elements["draft-meta"].textContent = "";
+  elements["sel-project"].value = "1";
+  await fireClick("btn-load");
+  return waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .includes(expectMeta),
+    `nạp truyện (${expectMeta})`);
+}
+
+async function switchToChapter(n) {
+  // Chuyển ô chọn sang chương n và chờ loadChapterView chạy xong
+  // (draft-meta phải nói về chương n).
+  elements["sel-chapter"].value = String(n);
+  await fireChange("sel-chapter");
+  return waitFor(
+    () => (elements["draft-meta"] || { textContent: "" }).textContent
+      .toLowerCase().includes(`chương ${n}`),
+    `chuyển sang chương ${n}`);
+}
+
+async function testRefreshMemoryKeepsChapter() {
+  // Mục 1 (v0.3.1): đang xem chương 1 (đã viết) mà bấm "Cập nhật lại
+  // bộ nhớ" thì phải ở lại chương 1 với nội dung còn nguyên — code cũ
+  // gọi loadProject rồi mới đọc currentChapter, mà loadProject đã đặt
+  // lại thành chương đầu chưa viết nên nhảy sang chương 2 với ô rỗng.
+  writtenChapters = [{
+    number: 1, content: words(200), word_count: 200, version: 1,
+    beats_json: JSON.stringify(BEATS_SHEET),
+  }];
+  const loaded = await loadProjectFresh("Chương 2 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  check("đang xem chương 1 với nội dung đã lưu trước khi bấm",
+        elements["draft-text"].value === words(200));
+  confirms.length = 0;
+  captured.refreshMemoryCalled = false;
+  await fireClick("btn-refresh-memory");
+  check("bấm 'Cập nhật lại bộ nhớ' thì gọi đúng endpoint",
+        captured.refreshMemoryCalled === true);
+  check("không có nội dung chưa lưu thì không hỏi cảnh báo",
+        confirms.length === 0, `(${JSON.stringify(confirms)})`);
+  check("sau khi cập nhật bộ nhớ vẫn ở chương 1",
+        elements["sel-chapter"].value === "1",
+        `(${elements["sel-chapter"].value})`);
+  check("sau khi cập nhật bộ nhớ ô chương vẫn là nội dung chương 1",
+        elements["draft-text"].value === words(200));
+  check("cập nhật bộ nhớ xong thì báo ở ô trạng thái",
+        (elements["draft-status"] || {}).textContent
+          .includes("Đã cập nhật lại bộ nhớ chương 1"),
+        `(${(elements["draft-status"] || {}).textContent})`);
+}
+
+async function testRefreshMemoryWarnsUnsaved() {
+  // Mục 1 (v0.3.1): ô chương có nội dung chưa lưu mà bấm nút gây tải
+  // lại thì phải cảnh báo trước — bấm Hủy thì không gọi API và nội
+  // dung còn nguyên; bấm OK thì mới tải lại (nội dung chưa lưu mất
+  // theo đúng lựa chọn của người dùng).
+  writtenChapters = [{
+    number: 1, content: words(200), word_count: 200, version: 1,
+    beats_json: JSON.stringify(BEATS_SHEET),
+  }];
+  const loaded = await loadProjectFresh("Chương 2 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  elements["draft-text"].value = words(210, "sửa-tay");
+  confirms.length = 0;
+  captured.refreshMemoryCalled = false;
+  confirmResult = false;
+  await fireClick("btn-refresh-memory");
+  check("nội dung chưa lưu thì hỏi cảnh báo trước khi tải lại",
+        confirms.length > 0
+          && confirms.join(" ").includes("chưa được lưu"),
+        `(${JSON.stringify(confirms)})`);
+  check("bấm Hủy cảnh báo thì không gọi API cập nhật bộ nhớ",
+        captured.refreshMemoryCalled === false);
+  check("bấm Hủy thì nội dung chưa lưu còn nguyên trong ô chương",
+        elements["draft-text"].value === words(210, "sửa-tay"));
+  check("bấm Hủy thì vẫn ở chương 1",
+        elements["sel-chapter"].value === "1");
+  confirmResult = true;
+  await fireClick("btn-refresh-memory");
+  check("bấm OK cảnh báo thì gọi API cập nhật bộ nhớ",
+        captured.refreshMemoryCalled === true);
+  check("bấm OK thì ô chương tải lại nội dung đã lưu",
+        elements["draft-text"].value === words(200));
+  check("bấm OK thì vẫn ở chương 1",
+        elements["sel-chapter"].value === "1");
+  confirmResult = true;
+}
+
+async function testApplyEditKeepsChapter() {
+  // Mục 1 (v0.3.1): đang xem chương 1 mà bấm "Áp dụng bản sửa" thì
+  // phải ở lại chương 1 — code cũ cũng nhảy sang chương đầu chưa viết.
+  writtenChapters = [{
+    number: 1, content: words(200), word_count: 200, version: 1,
+    beats_json: JSON.stringify(BEATS_SHEET),
+  }];
+  const loaded = await loadProjectFresh("Chương 2 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  editReport = {
+    van_de: [{ loai: "lap_tu", mo_ta: "Cụm 'bỗng nhiên' lặp 3 lần",
+               vi_tri: "Đoạn Vàng tỉnh dậy" }],
+    ban_sua: words(150, "sửa"),
+    tom_tat_sua: "Bỏ 2 lần 'bỗng nhiên'.",
+  };
+  await fireClick("btn-edit");
+  check("bản sửa đủ dài được tự điền vào ô chương",
+        elements["draft-text"].value === words(150, "sửa"));
+  captured.applyEditBody = null;
+  await fireClick("btn-apply-edit");
+  check("áp dụng bản sửa thì gửi đúng nội dung",
+        captured.applyEditBody
+          && captured.applyEditBody.content === words(150, "sửa"),
+        `(${JSON.stringify(captured.applyEditBody)})`);
+  check("sau khi áp dụng bản sửa vẫn ở chương 1",
+        elements["sel-chapter"].value === "1",
+        `(${elements["sel-chapter"].value})`);
+  check("sau khi áp dụng bản sửa ô chương là nội dung vừa lưu",
+        elements["draft-text"].value === words(150, "sửa"));
+}
+
+async function testSaveManualButton() {
+  // Mục 1 (v0.3.1): nút "Lưu bản sửa tay" lưu nội dung người dùng tự
+  // sửa trong ô chương (gửi apply-edit với force=true), rồi ở lại
+  // đúng chương và gợi ý cập nhật bộ nhớ.
+  writtenChapters = [{
+    number: 1, content: words(200), word_count: 200, version: 1,
+    beats_json: JSON.stringify(BEATS_SHEET),
+  }];
+  const loaded = await loadProjectFresh("Chương 2 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  elements["draft-text"].value = words(40, "tay");
+  captured.applyEditBody = null;
+  await fireClick("btn-save-manual");
+  check("nút 'Lưu bản sửa tay' gửi apply-edit với force=true",
+        captured.applyEditBody
+          && captured.applyEditBody.force === true
+          && captured.applyEditBody.content === words(40, "tay"),
+        `(${JSON.stringify(captured.applyEditBody)})`);
+  check("sau khi lưu bản sửa tay vẫn ở chương 1",
+        elements["sel-chapter"].value === "1",
+        `(${elements["sel-chapter"].value})`);
+  check("sau khi lưu bản sửa tay thì gợi ý cập nhật bộ nhớ",
+        (elements["draft-status"] || {}).textContent
+          .includes("Cập nhật lại bộ nhớ"),
+        `(${(elements["draft-status"] || {}).textContent})`);
+}
+
+async function testRefreshMemoryStaleLaterWarning() {
+  // Mục 1 (v0.3.1): cập nhật lại bộ nhớ một chương trước thì tóm tắt
+  // các chương sau có thể đã lỗi thời — giao diện phải cảnh báo và
+  // gợi ý cập nhật từng chương sau, KHÔNG tự chạy lại hàng loạt.
+  writtenChapters = [
+    { number: 1, content: words(200), word_count: 200, version: 1,
+      beats_json: JSON.stringify(BEATS_SHEET) },
+    { number: 2, content: words(180, "hai"), word_count: 180,
+      version: 1, beats_json: JSON.stringify(BEATS_SHEET) },
+  ];
+  const loaded = await loadProjectFresh("Chương 3 chưa viết.");
+  if (!loaded) return;
+  if (!await switchToChapter(1)) return;
+  captured.refreshMemoryCalled = false;
+  await fireClick("btn-refresh-memory");
+  check("cập nhật bộ nhớ chương 1 thì gọi đúng endpoint",
+        captured.refreshMemoryCalled === true);
+  check("cảnh báo tóm tắt chương sau có thể đã lỗi thời",
+        (elements["draft-status"] || {}).textContent
+          .includes("lỗi thời"),
+        `(${(elements["draft-status"] || {}).textContent})`);
+  check("cảnh báo nêu rõ chương sau cần cập nhật lại",
+        (elements["draft-status"] || {}).textContent.includes("2"),
+        `(${(elements["draft-status"] || {}).textContent})`);
+  check("vẫn ở chương 1 sau khi cập nhật bộ nhớ",
+        elements["sel-chapter"].value === "1");
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
@@ -497,6 +691,11 @@ async function main() {
   await testWriteChapterKeepsWarning();
   await testRefreshMemoryButton();
   await testCrosscheckButton();
+  await testRefreshMemoryKeepsChapter();
+  await testRefreshMemoryWarnsUnsaved();
+  await testApplyEditKeepsChapter();
+  await testSaveManualButton();
+  await testRefreshMemoryStaleLaterWarning();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }

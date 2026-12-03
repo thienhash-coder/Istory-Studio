@@ -450,6 +450,22 @@ $("btn-next").addEventListener("click", async () => {
   await writeChapter(next);
 });
 
+// --- Helpers cho nút gây tải lại truyện ---
+// Nội dung chương đã lưu trên server — so với ô chương để biết có nội
+// dung chưa lưu không (dùng trước khi bấm nút gây tải lại truyện).
+function savedChapterContent() {
+  if (!currentProject) return null;
+  const ch = (currentProject.chapters || [])
+    .find((c) => c.number === currentChapter);
+  return ch ? ch.content || "" : null;
+}
+
+function hasUnsavedChanges() {
+  const saved = savedChapterContent();
+  if (saved === null) return $("draft-text").value.trim() !== "";
+  return $("draft-text").value !== saved;
+}
+
 // --- Biên tập ---
 $("btn-edit").addEventListener("click", async () => {
   if (!currentProject) return;
@@ -491,6 +507,10 @@ $("btn-edit").addEventListener("click", async () => {
 
 $("btn-apply-edit").addEventListener("click", async () => {
   if (!currentProject || editedText === null) return;
+  // Lưu số chương TRƯỚC khi gọi loadProject: loadProject đặt lại
+  // currentChapter thành chương đầu chưa viết, nếu đọc lại sau đó thì
+  // nhảy sang chương khác với ô chương rỗng (lỗi mục 1 đợt v0.3.1).
+  const n = currentChapter;
   // Người dùng đã sửa tay trong ô chương (nội dung khác với lúc vừa
   // điền) thì gửi force=true để server cho lưu dù bản sửa ngắn.
   const content = $("draft-text").value;
@@ -517,7 +537,8 @@ $("btn-apply-edit").addEventListener("click", async () => {
     editedText = null;
     filledText = null;
     await loadProject(currentProject.id);
-    $("sel-chapter").value = String(currentChapter);
+    currentChapter = n;
+    $("sel-chapter").value = String(n);
     await loadChapterView();
   } catch (e) { alert(e.message); }
 });
@@ -527,16 +548,67 @@ $("btn-apply-edit").addEventListener("click", async () => {
 // không còn khớp nội dung chương nữa, chạy lại tóm tắt cho bản mới nhất.
 $("btn-refresh-memory").addEventListener("click", async () => {
   if (!currentProject) return;
+  // Nội dung trong ô chương chưa lưu sẽ mất khi tải lại truyện — hỏi
+  // trước để người dùng kịp bấm "Lưu bản sửa tay" (mục 1 đợt v0.3.1).
+  if (hasUnsavedChanges()
+      && !confirm("Nội dung trong ô chương chưa được lưu — cập nhật bộ nhớ sẽ tải lại truyện và làm mất nội dung này. Bấm OK để tiếp tục, Hủy để quay lại bấm \"Lưu bản sửa tay\" trước.")) {
+    return;
+  }
+  // Lưu số chương TRƯỚC khi gọi loadProject (xem nút Áp dụng bản sửa).
+  const n = currentChapter;
   const btn = $("btn-refresh-memory");
   btn.disabled = true; btn.textContent = "Đang cập nhật bộ nhớ...";
   try {
-    await api(`/api/projects/${currentProject.id}/chapters/${currentChapter}/refresh-memory`, "POST");
-    $("draft-status").textContent = `Đã cập nhật lại bộ nhớ chương ${currentChapter}.`;
+    await api(`/api/projects/${currentProject.id}/chapters/${n}/refresh-memory`, "POST");
     await loadProject(currentProject.id);
-    $("sel-chapter").value = String(currentChapter);
+    currentChapter = n;
+    $("sel-chapter").value = String(n);
     await loadChapterView();
+    // Tóm tắt các chương sau dựa trên tóm tắt cũ của chương này nên
+    // có thể đã lỗi thời — cảnh báo, KHÔNG tự chạy lại hàng loạt vì
+    // mỗi lần chạy tốn một lượt gọi API (mục 1 đợt v0.3.1).
+    const later = (currentProject.chapters || [])
+      .map((c) => c.number).filter((num) => num > n);
+    $("draft-status").textContent =
+      `Đã cập nhật lại bộ nhớ chương ${n}.` +
+      (later.length
+        ? ` Lưu ý: tóm tắt các chương sau (${later.join(", ")}) có thể đã lỗi thời vì dựa trên tóm tắt cũ của chương này — bấm "Cập nhật lại bộ nhớ" cho từng chương sau nếu cần.`
+        : "");
   } catch (e) { alert(e.message); }
   finally { btn.disabled = false; btn.textContent = "Cập nhật lại bộ nhớ"; }
+});
+
+// --- Lưu bản sửa tay ---
+// Lưu nội dung người dùng tự sửa trong ô chương thành bản mới — dùng
+// sau khi sửa tay (không qua "Biên tập chương") hoặc khi bản sửa của
+// AI quá ngắn nên không tự điền. Gửi force=true vì người dùng đã chủ
+// động xác nhận lưu nội dung trong ô.
+$("btn-save-manual").addEventListener("click", async () => {
+  if (!currentProject) return;
+  const n = currentChapter;
+  const content = $("draft-text").value;
+  if (!content.trim()) {
+    alert("Ô chương đang trống, không có gì để lưu.");
+    return;
+  }
+  const btn = $("btn-save-manual");
+  btn.disabled = true; btn.textContent = "Đang lưu...";
+  try {
+    const res = await api(`/api/projects/${currentProject.id}/chapters/${n}/apply-edit`, "POST", {
+      content,
+      force: true,
+    });
+    $("draft-status").textContent =
+      `Đã lưu bản sửa tay (${res.word_count} từ) thành phiên bản mới. ` +
+      `Nội dung chương đã đổi — bấm "Cập nhật lại bộ nhớ" để tóm tắt khớp với nội dung mới.`;
+    editedText = null;
+    filledText = null;
+    await loadProject(currentProject.id);
+    currentChapter = n;
+    $("sel-chapter").value = String(n);
+    await loadChapterView();
+  } catch (e) { alert(e.message); }
+  finally { btn.disabled = false; btn.textContent = "Lưu bản sửa tay"; }
 });
 
 // --- Đổi giọng văn ---
