@@ -459,6 +459,41 @@ async def test_bug6_stream_retry() -> None:
         pass
 
 
+async def test_bug7_deepseek_include_usage() -> None:
+    """Lỗi 7a: DeepSeek stream phải gửi stream_options.include_usage
+    để log được token."""
+    import httpx  # noqa: E402
+    from app.llm import deepseek as ds_mod  # noqa: E402
+    from app.llm.base import make_client as real_make_client  # noqa: E402
+    captured: dict = {}
+    ds_sse = (
+        'data: {"choices": [{"delta": {"content": "chữ "},'
+        ' "finish_reason": null}]}\n'
+        'data: {"choices": [{"delta": {}, "finish_reason": "stop"}],'
+        ' "usage": {"prompt_tokens": 5, "completion_tokens": 50}}\n'
+        'data: [DONE]\n'
+    )
+
+    def handler(req):
+        captured["body"] = json.loads(req.content.decode())
+        return httpx.Response(200, content=ds_sse.encode())
+
+    ds_mod.make_client = lambda timeout: httpx.AsyncClient(
+        transport=httpx.MockTransport(handler))
+    try:
+        client = ds_mod.DeepSeekClient("key-gia", "fake-model")
+        events = [e async for e in client.generate_stream("sys", "user")]
+        check("DeepSeek stream gửi stream_options.include_usage",
+              captured["body"].get("stream_options", {}).get("include_usage")
+              is True, f"({captured.get('body')})")
+        usage = [e["usage"] for e in events if "usage" in e]
+        check("DeepSeek stream log đủ token nhờ include_usage",
+              len(usage) == 1 and usage[0]["prompt_tokens"] == 5
+              and usage[0]["completion_tokens"] == 50, f"({usage})")
+    finally:
+        ds_mod.make_client = real_make_client
+
+
 async def main() -> None:
     test_bug0_env_fallback()
     await test_bug1_apply_edit_keeps_memory()
@@ -467,6 +502,7 @@ async def main() -> None:
     await test_bug4_truncation_reported()
     await test_bug5_short_revision_rejected()
     await test_bug6_stream_retry()
+    await test_bug7_deepseek_include_usage()
     print("\nTất cả test v0.2.2 đều đạt.")
 
 

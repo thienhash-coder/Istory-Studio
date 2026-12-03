@@ -56,7 +56,7 @@ async function refreshProjectList(selectId = null) {
   const projects = await api("/api/projects");
   const sel = $("sel-project");
   sel.innerHTML = projects.map((p) =>
-    `<option value="${p.id}">#${p.id} ${p.title} (${p.genre})</option>`).join("");
+    `<option value="${p.id}">#${p.id} ${esc(p.title)} (${esc(p.genre)})</option>`).join("");
   if (selectId) sel.value = String(selectId);
   if (sel.value) loadProject(parseInt(sel.value, 10));
 }

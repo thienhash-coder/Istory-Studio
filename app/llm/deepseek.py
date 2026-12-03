@@ -98,6 +98,9 @@ class DeepSeekClient(LLMClient):
             "temperature": temperature,
             "max_tokens": 8000,
             "stream": True,
+            # Không có stream_options.include_usage thì chunk cuối
+            # không kèm usage -> log token khi streaming luôn bằng 0.
+            "stream_options": {"include_usage": True},
         }
         prompt_tokens = completion_tokens = 0
         finish_reason = ""
