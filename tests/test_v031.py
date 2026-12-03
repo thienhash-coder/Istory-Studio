@@ -58,6 +58,21 @@ FAKE_BEATS = {
         for i in range(1, 6)
     ],
 }
+FAKE_BEATS_CH2 = {
+    "chuong": 2, "tieu_de_chuong": "Nửa đêm",
+    "canh": [
+        {"so_canh": i, "tieu_de": f"Cảnh {i}", "muc_tieu": f"Mục tiêu {i}",
+         "dien_bien": f"Diễn biến cảnh {i}.", "nhan_vat": ["Cáo", "Gô"]}
+        for i in range(1, 6)
+    ],
+}
+FAKE_EDIT = {
+    "van_de": [
+        {"loai": "lap_tu", "mo_ta": "Cụm 'bỗng nhiên' lặp 3 lần",
+         "vi_tri": "Đoạn Vàng tỉnh dậy"}],
+    "ban_sua": " ".join(["chữ"] * 55),
+    "tom_tat_sua": "Bỏ 2 lần 'bỗng nhiên'.",
+}
 FAKE_SUMMARY_CONTRA = {
     "chuong": 1,
     "tom_tat": "Gô gáy đánh thức cả làng, Vàng bơi qua sông cứu Gô.",
@@ -192,9 +207,137 @@ def test_item3_only_latest_end_state() -> None:
           and "cánh phải bị thương" in single, f"({single})")
 
 
+class DraftCaptureClient:
+    """Client giả ghi lại prompt viết chương (stream) và trả tóm tắt
+    hợp lệ khi được gọi generate (để bước tóm tắt sau khi viết xong
+    không lỗi)."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    def __init__(self):
+        self.last_stream_user = ""
+
+    async def generate(self, system, user, expect_json=False,
+                       temperature=0.7):
+        return LLMResult(
+            text=json.dumps(FAKE_SUMMARY_CONTRA, ensure_ascii=False),
+            prompt_tokens=10, completion_tokens=10, model=self.model)
+
+    async def generate_stream(self, system, user, temperature=0.7):
+        self.last_stream_user = user
+        text = " ".join(["chữ"] * 60)
+        for i in range(0, len(text), 10):
+            yield {"delta": text[i:i + 10]}
+        yield {"usage": {"prompt_tokens": 50, "completion_tokens": 30}}
+
+
+class EditCaptureClient:
+    """Client giả ghi lại prompt biên tập rồi trả báo cáo sửa mẫu."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    def __init__(self):
+        self.last_user = ""
+
+    async def generate(self, system, user, expect_json=False,
+                       temperature=0.7):
+        self.last_user = user
+        return LLMResult(
+            text=json.dumps(FAKE_EDIT, ensure_ascii=False),
+            prompt_tokens=10, completion_tokens=10, model=self.model)
+
+    async def generate_stream(self, system, user, temperature=0.7):
+        yield {"usage": {"prompt_tokens": 5, "completion_tokens": 5}}
+
+
+async def test_item4_draft_receives_later_chapters() -> None:
+    """Mục 4: prompt viết chương 2 chứa outline chương 3 (chương SAU)
+    để bảo vệ nhân vật còn vai ở chương sau, và không chứa outline
+    chương 1 (chương trước đó)."""
+    from app.models import BeatSheet, Outline, Premise  # noqa: E402
+    from app.pipeline import draft as draft_mod  # noqa: E402
+
+    premise = Premise.model_validate(FAKE_PREMISE)
+    outline = Outline.model_validate(FAKE_OUTLINE)
+    ch2, ch3 = outline.chapters[1], outline.chapters[2]
+    beats2 = BeatSheet.model_validate(FAKE_BEATS_CH2)
+    client = DraftCaptureClient()
+    events = []
+    async for event in draft_mod.draft_chapter_stream(
+            client, None, 1, premise, ch2, beats2, target_words=60,
+            outline_later=[ch3]):
+        events.append(event)
+    check("draft chương 2 chạy xong có sự kiện done",
+          any("done" in e for e in events))
+    check("prompt viết chương 2 chứa outline chương sau (Đoàn tụ)",
+          "Đoàn tụ" in client.last_stream_user,
+          f"({client.last_stream_user[:300]})")
+    check("prompt viết chương 2 không chứa outline chương 1",
+          "Tiếng gáy lúc rạng sáng" not in client.last_stream_user)
+    check("quy tắc bảo vệ nhân vật dùng danh sách chương sau",
+          "Outline các chương SAU" in client.last_stream_user)
+
+
+async def test_item4_edit_receives_later_chapters() -> None:
+    """Mục 4: prompt biên tập chương 2 chứa outline chương 3 (để kiểm
+    tra nhân vật còn vai ở chương sau có bị viết chết/mất không) và
+    không chứa outline chương 1."""
+    from app.models import Outline, Premise  # noqa: E402
+    from app.pipeline import edit as edit_mod  # noqa: E402
+
+    premise = Premise.model_validate(FAKE_PREMISE)
+    outline = Outline.model_validate(FAKE_OUTLINE)
+    ch2, ch3 = outline.chapters[1], outline.chapters[2]
+    client = EditCaptureClient()
+    report = await edit_mod.run_edit(
+        client, None, 1, None, "", ch2, "nội dung chương 2",
+        premise=premise, outline_later=[ch3])
+    check("edit trả báo cáo biên tập", report.ban_sua != "")
+    check("prompt biên tập chương 2 chứa outline chương sau (Đoàn tụ)",
+          "Đoàn tụ" in client.last_user)
+    check("prompt biên tập chương 2 không chứa outline chương 1",
+          "Tiếng gáy lúc rạng sáng" not in client.last_user)
+    check("quy tắc bảo vệ nhân vật dùng danh sách chương sau",
+          "Outline các chương SAU" in client.last_user)
+
+
+def test_item4_draft_endpoint_passes_later_chapters() -> None:
+    """Mục 4: endpoint draft chương 2 tự tính outline các chương sau
+    từ outline toàn truyện và truyền vào prompt (không cần client
+    truyền thêm)."""
+    from fastapi.testclient import TestClient  # noqa: E402
+    from app import main as main_mod  # noqa: E402
+
+    project_id = make_project()
+    client = DraftCaptureClient()
+    real_get_client = main_mod.get_client
+    main_mod.get_client = lambda provider: client
+    try:
+        with TestClient(main_mod.app) as tc:
+            with tc.stream(
+                    "POST",
+                    f"/api/projects/{project_id}/chapters/2/draft",
+                    json={"beats": FAKE_BEATS_CH2}) as res:
+                check("draft chương 2 qua endpoint trả 200",
+                      res.status_code == 200,
+                      f"({res.status_code})")
+                res.read()
+    finally:
+        main_mod.get_client = real_get_client
+    check("endpoint chương 2 truyền outline chương 3 vào prompt",
+          "Đoàn tụ" in client.last_stream_user)
+    check("endpoint chương 2 không truyền outline chương 1",
+          "Tiếng gáy lúc rạng sáng" not in client.last_stream_user)
+
+
 def main() -> None:
     test_item2_draft_memory_event_has_contradictions()
     test_item3_only_latest_end_state()
+    asyncio.run(test_item4_draft_receives_later_chapters())
+    asyncio.run(test_item4_edit_receives_later_chapters())
+    test_item4_draft_endpoint_passes_later_chapters()
     print("\nTất cả test v0.3.1 đều đạt.")
 
 

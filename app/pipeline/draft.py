@@ -68,11 +68,24 @@ async def _stream_once(client: LLMClient, system: str, user: str,
                     "finish_reason": finish_reason}}
 
 
+def _later_chapters_text(outline_later: list | None) -> str:
+    """Danh sách outline các chương SAU chương hiện tại (mục 4 đợt
+    v0.3.1): None = chưa cung cấp, [] = chương cuối, còn lại là JSON
+    gồm số chương, tiêu đề, mục tiêu, xung đột, diễn biến chính."""
+    if outline_later is None:
+        return "(chưa cung cấp outline các chương sau)"
+    if not outline_later:
+        return "(không có chương sau — đây là chương cuối)"
+    return json.dumps(
+        [c.model_dump() for c in outline_later], ensure_ascii=False)
+
+
 async def draft_chapter_stream(
         client: LLMClient, db_path: str | None, project_id: int,
         premise: Premise, chapter: ChapterOutlineItem, beats: BeatSheet,
         target_words: int, temperature: float = 0.7,
-        bible_json: str = "", tom_tat_truoc: str = ""
+        bible_json: str = "", tom_tat_truoc: str = "",
+        outline_later: list | None = None,
 ) -> AsyncIterator[dict]:
     """Stream viết chương. Yield event {"delta"} khi có chữ, {"note"}
     khi chuyển sang lần sửa độ dài, {"done": {...}} cuối cùng với nội
@@ -84,7 +97,8 @@ async def draft_chapter_stream(
         beats_json=json.dumps(beats.model_dump(), ensure_ascii=False),
         so_tu_muc_tieu=str(target_words),
         bible_json=bible_json or "(chưa có — sẽ thêm ở Giai đoạn 2)",
-        tom_tat_truoc=tom_tat_truoc or "(chương đầu tiên, chưa có chương trước)")
+        tom_tat_truoc=tom_tat_truoc or "(chương đầu tiên, chưa có chương trước)",
+        outline_cac_chuong_sau=_later_chapters_text(outline_later))
 
     text = ""
     truncated = False

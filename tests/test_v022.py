@@ -183,7 +183,8 @@ async def test_bug3_edit_receives_premise() -> None:
           "hài hước, ấm áp" in client.last_user)
     text = render(load_prompt("edit"), bible_json="{}",
                   tom_tat_truoc="", chuong_json="{}",
-                  noi_dung_chuong="x", premise_json="{}")
+                  noi_dung_chuong="x", premise_json="{}",
+                  outline_cac_chuong_sau="[]")
     check("prompt edit render đủ biến (kể cả premise)", "{{" not in text)
 
 

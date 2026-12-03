@@ -376,7 +376,8 @@ def test_item5_draft_priority_rules() -> None:
         beats_json="{}",
         so_tu_muc_tieu="2000",
         bible_json="{}",
-        tom_tat_truoc="(chương đầu tiên)")
+        tom_tat_truoc="(chương đầu tiên)",
+        outline_cac_chuong_sau="[]")
     check("có thứ tự ưu tiên khi xung đột",
           "thứ tự ưu tiên" in rendered.lower())
     check("ưu tiên 1 là sự kiện đã xảy ra ở chương trước",
@@ -411,7 +412,8 @@ def test_item6_edit_extra_checks() -> None:
         bible_json="{}",
         tom_tat_truoc="(chương đầu tiên)",
         chuong_json="{}",
-        noi_dung_chuong="nội dung chương")
+        noi_dung_chuong="nội dung chương",
+        outline_cac_chuong_sau="[]")
     check("có mục kiểm tra nhất quán với outline và bible",
           "nhất quán với outline và bible" in rendered.lower())
     for item in ("trang bị", "địa hình", "mức nước",

@@ -362,7 +362,7 @@ async def draft_chapter(project_id: int, number: int,
                         req: DraftRequest) -> StreamingResponse:
     project = _project_or_404(project_id)
     premise = _load_premise(project)
-    _, chapter = _outline_chapter(project, number)
+    outline, chapter = _outline_chapter(project, number)
     try:
         sheet = BeatSheet.model_validate(req.beats)
     except ValueError as exc:
@@ -372,6 +372,10 @@ async def draft_chapter(project_id: int, number: int,
     prev_summaries = [s for s in db.get_summaries(None, project_id)
                       if s.get("chuong", 0) < number]
     prev_context = memory_mod.build_previous_context(prev_summaries)
+    # Outline các chương SAU chương hiện tại (mục 4 đợt v0.3.1): để
+    # model biết ai còn vai ở chương sau và không viết chết/mất họ.
+    outline_later = [c for c in outline.chapters
+                     if c.so_chuong > number]
 
     async def event_stream():
         done_text = ""
@@ -382,7 +386,8 @@ async def draft_chapter(project_id: int, number: int,
                     client, None, project_id, premise, chapter, sheet,
                     project["target_words"],
                     temperature=config.temperature(),
-                    bible_json=bible_json, tom_tat_truoc=prev_context):
+                    bible_json=bible_json, tom_tat_truoc=prev_context,
+                    outline_later=outline_later):
                 if "done" in event:
                     done = event["done"]
                     done_text = done["text"]
@@ -444,7 +449,7 @@ def chapter_versions(project_id: int, number: int) -> list[dict]:
 @app.post("/api/projects/{project_id}/chapters/{number}/edit")
 async def edit_chapter(project_id: int, number: int) -> dict:
     project = _project_or_404(project_id)
-    _, chapter = _outline_chapter(project, number)
+    outline, chapter = _outline_chapter(project, number)
     saved = db.get_chapter(None, project_id, number)
     if not saved or not saved["content"]:
         raise HTTPException(400, f"Chương {number} chưa được viết.")
@@ -456,11 +461,15 @@ async def edit_chapter(project_id: int, number: int) -> dict:
     prev_summaries = [s for s in db.get_summaries(None, project_id)
                       if s.get("chuong", 0) < number]
     prev_context = memory_mod.build_previous_context(prev_summaries)
+    # Outline các chương SAU chương hiện tại (mục 4 đợt v0.3.1).
+    outline_later = [c for c in outline.chapters
+                     if c.so_chuong > number]
     try:
         client = get_client(project["provider"])
         report = await edit_mod.run_edit(
             client, None, project_id, bible, prev_context, chapter,
-            saved["content"], premise=premise)
+            saved["content"], premise=premise,
+            outline_later=outline_later)
     except Exception as exc:  # noqa: BLE001
         raise _friendly_error(exc) from exc
     return report.model_dump()

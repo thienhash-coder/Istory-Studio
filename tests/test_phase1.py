@@ -131,7 +131,8 @@ async def main() -> None:
             ("beats", {"premise_json": "{}", "chuong_json": "{}"}),
             ("draft_chapter", {"premise_json": "{}", "chuong_json": "{}",
                                "beats_json": "{}", "so_tu_muc_tieu": "2000",
-                               "bible_json": "", "tom_tat_truoc": ""})]:
+                               "bible_json": "", "tom_tat_truoc": "",
+                               "outline_cac_chuong_sau": "[]"})]:
         text = render(load_prompt(name), **variables)
         check(f"prompt {name} render đủ biến", "{{" not in text)
 

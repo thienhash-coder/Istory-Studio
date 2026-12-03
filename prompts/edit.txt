@@ -12,6 +12,9 @@ Tóm tắt các chương trước:
 Outline của chương này:
 {{chuong_json}}
 
+Outline các chương SAU chương này (để kiểm tra nhân vật còn vai ở chương sau có bị viết chết/bắt/biến mất không):
+{{outline_cac_chuong_sau}}
+
 Nội dung chương cần biên tập:
 {{noi_dung_chuong}}
 
@@ -34,3 +37,4 @@ Yêu cầu kiểm tra:
 5. LỖI NỘI TẠI: lỗi logic ngay trong một cảnh, không cần đối chiếu tài liệu khác — tư thế cơ thể phi lý (vd: đang ngồi mà "đứng phắt dậy chạy" không có câu chuyển tư thế, tay đang cầm kiếm lại "đưa cả hai tay đỡ lấy"), khoảng cách nghe/thấy không hợp lý (vd: đứng cách nhau cả cánh đồng mà nghe rõ tiếng thì thầm, trời tối mà nhìn rõ mặt người cách xa).
 6. Khi sửa: chỉ sửa chỗ có vấn đề, giữ nguyên các đoạn đã tốt, giữ nguyên diễn biến và kết chương trong outline, giữ số từ gần bằng bản gốc (±10%).
 7. Không bịa thêm tình tiết mới khi sửa.
+8. BẢO VỆ NHÂN VẬT CHƯƠNG SAU: xem mục "Outline các chương SAU chương này" — nhân vật nào xuất hiện trong các chương sau thì ở chương này không được bị bắt/chết/biến mất (trừ khi outline của chương này nói rõ). Nếu bản thảo vi phạm, ghi vào "van_de" với "loai": "nhan_vat_chuong_sau" và sửa lại trong "ban_sua".
