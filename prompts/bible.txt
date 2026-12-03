@@ -1,0 +1,33 @@
+Bạn là biên kịch truyện tiếng Việt. Từ premise và outline dưới đây, hãy lập Story Bible — tài liệu chuẩn để mọi chương sau viết đúng một bộ nhân vật, bối cảnh và quy tắc thế giới.
+
+Premise:
+{{premise_json}}
+
+Outline:
+{{outline_json}}
+
+Thể loại: {{the_loai}}
+
+Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
+{
+  "nhan_vat": [
+    {
+      "ten": "Tên nhân vật",
+      "vai_tro": "nhân vật chính / phản diện / bạn thân / ...",
+      "tinh_cach": "Tính cách nổi bật, 1-2 câu, cụ thể (không chung chung kiểu 'tốt bụng')",
+      "muc_tieu": "Nhân vật này muốn gì trong truyện",
+      "cach_noi": "Cách nói chuyện riêng: từ ngữ hay dùng, giọng điệu, vd: nói ngắn, cộc; hay dùng thành ngữ cổ",
+      "ghi_chu": "Chi tiết khác cần nhớ (ngoại hình, quá khứ, bí mật...)"
+    }
+  ],
+  "boi_canh": "Bối cảnh chính: thời gian, địa điểm, không khí chung",
+  "quy_tac_the_gioi": ["Quy tắc 1: ...", "Quy tắc 2: ..."],
+  "phong_cach_ke": "Phong cách kể bổ sung ngoài giọng văn trong premise"
+}
+
+Yêu cầu:
+- Nhân vật chính và phản diện phải có tính cách và mục tiêu ĐỐI LẬP rõ ràng, không chung chung.
+- Mỗi nhân vật có cách nói RIÊNG, đọc câu thoại là nhận ra ai nói.
+- Quy tắc thế giới phải cụ thể và kiểm chứng được (vd: "phép thuật mỗi ngày chỉ dùng được 3 lần" chứ không phải "phép thuật rất mạnh").
+- Chỉ đưa nhân vật thật sự xuất hiện trong outline, không bịa thêm nhân vật mới.
+- Giữ nhất quán với premise: tên, quan hệ, bối cảnh, giọng văn, ngôi kể.

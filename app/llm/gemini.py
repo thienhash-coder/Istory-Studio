@@ -1,0 +1,126 @@
+"""Client Gemini — mẫu gọi API theo TMP Studio (đã chạy thật).
+
+POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
+Header x-goog-api-key. JSON mode qua generationConfig.responseMimeType.
+Streaming qua :streamGenerateContent?alt=sse.
+
+Giãn cách: key miễn phí giới hạn lượt/phút theo model (Flash-Lite 15,
+Flash thường 5 — đọc ở AI Studio 9–11/2026). Mặc định chờ tối thiểu 5
+giây giữa các lần gọi để khỏi tự bắn 429.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections.abc import AsyncIterator
+
+import httpx
+
+from .base import ApiError, LLMClient, LLMResult, make_client, with_retry
+
+BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+class GeminiClient(LLMClient):
+    provider = "gemini"
+
+    def __init__(self, api_key: str, model: str,
+                 min_interval: float = 5.0):
+        super().__init__(api_key, model)
+        self.min_interval = min_interval
+        self._last_call = 0.0
+        self._pace_lock = asyncio.Lock()
+
+    async def _pace(self) -> None:
+        """Chờ đủ lâu từ lần gọi trước trên cùng client."""
+        async with self._pace_lock:
+            wait = self.min_interval - (time.time() - self._last_call)
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._last_call = time.time()
+
+    def _headers(self) -> dict:
+        return {"x-goog-api-key": self.api_key,
+                "Content-Type": "application/json"}
+
+    @staticmethod
+    def _extract_text(payload: dict) -> str:
+        try:
+            return payload["candidates"][0]["content"]["parts"][0]["text"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ApiError(0, f"Gemini trả về khác thường: {payload}") from exc
+
+    @staticmethod
+    def _extract_usage(payload: dict) -> tuple[int, int]:
+        usage = payload.get("usageMetadata") or {}
+        return (int(usage.get("promptTokenCount") or 0),
+                int(usage.get("candidatesTokenCount") or 0))
+
+    async def generate(self, system: str, user: str,
+                       expect_json: bool = False,
+                       temperature: float = 0.7) -> LLMResult:
+        await self._pace()
+        url = f"{BASE_URL}/{self.model}:generateContent"
+        body: dict = {
+            "contents": [{"parts": [{"text": user}]}],
+            "systemInstruction": {"parts": [{"text": system}]},
+            "generationConfig": {"temperature": temperature,
+                                 "maxOutputTokens": 8192},
+        }
+        if expect_json:
+            body["generationConfig"]["responseMimeType"] = "application/json"
+
+        async def call() -> LLMResult:
+            async with make_client(180) as client:
+                resp = await client.post(url, headers=self._headers(),
+                                         json=body)
+            if resp.status_code != 200:
+                raise ApiError(resp.status_code,
+                               resp.text[:500])
+            payload = resp.json()
+            prompt_tokens, completion_tokens = self._extract_usage(payload)
+            return LLMResult(
+                text=self._extract_text(payload),
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                model=self.model)
+
+        return await with_retry(call)
+
+    async def generate_stream(
+            self, system: str, user: str,
+            temperature: float = 0.7) -> AsyncIterator[dict]:
+        await self._pace()
+        url = (f"{BASE_URL}/{self.model}:streamGenerateContent?alt=sse")
+        body: dict = {
+            "contents": [{"parts": [{"text": user}]}],
+            "systemInstruction": {"parts": [{"text": system}]},
+            "generationConfig": {"temperature": temperature,
+                                 "maxOutputTokens": 8192},
+        }
+        prompt_tokens = completion_tokens = 0
+        async with make_client(300) as client:
+            async with client.stream("POST", url, headers=self._headers(),
+                                     json=body) as resp:
+                if resp.status_code != 200:
+                    detail = await resp.aread()
+                    raise ApiError(resp.status_code,
+                                   detail[:500].decode("utf-8", "replace"))
+                async for line in resp.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    try:
+                        payload = json.loads(line[5:].strip())
+                    except ValueError:
+                        continue
+                    prompt_tokens, completion_tokens = self._extract_usage(
+                        payload)
+                    try:
+                        text = self._extract_text(payload)
+                    except ApiError:
+                        continue
+                    if text:
+                        yield {"delta": text}
+        yield {"usage": {"prompt_tokens": prompt_tokens,
+                         "completion_tokens": completion_tokens}}

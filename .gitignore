@@ -1,0 +1,29 @@
+# Tool Viết Truyện — tuyệt đối không commit key API hay dữ liệu truyện.
+
+# Key API và cài đặt local (key nhập trong giao diện, giống TMP Studio)
+settings.json
+.env
+
+# Dữ liệu truyện (SQLite)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Môi trường ảo Python
+.venv/
+venv/
+
+# Python biên dịch
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Hệ điều hành / trình soạn thảo
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Log
+*.log

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool Viết Truyện v0.2 — Giai đoạn 2</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Tool Viết Truyện <span class="ver">v0.2 · Giai đoạn 2</span></h1>
+  <p class="sub">Ý tưởng → Premise → Bible → Outline → Beat sheet → Viết từng chương → Biên tập → Xuất file</p>
+</header>
+
+<nav>
+  <button data-tab="tab-duan" class="active">Truyện</button>
+  <button data-tab="tab-caidat">Cài đặt</button>
+</nav>
+
+<main>
+  <section id="tab-duan">
+    <div class="card">
+      <h2>Truyện mới</h2>
+      <label>Tiêu đề (để trống = lấy từ ý tưởng)
+        <input id="f-title" type="text" placeholder="vd: Gà trống và chó vàng">
+      </label>
+      <label>Ý tưởng *
+        <textarea id="f-idea" rows="3" placeholder="vd: Một con gà trống kiêu ngạo bị cáo bắt đi lúc nửa đêm, chó vàng lười biếng phải đi cứu bạn..."></textarea>
+      </label>
+      <div class="row">
+        <label>Thể loại
+          <select id="f-genre">
+            <option>ngôn tình</option><option>kiếm hiệp</option>
+            <option>trinh thám</option><option>huyền huyễn</option>
+            <option>thiếu nhi</option><option>hiện đại</option>
+            <option>kinh dị</option><option>khác</option>
+          </select>
+        </label>
+        <label>Giọng văn (để trống = AI tự chọn)
+          <input id="f-voice" type="text" placeholder="vd: hài hước, ấm áp">
+        </label>
+        <label>Độ dài
+          <select id="f-length">
+            <option value="ngan">Truyện ngắn (3 chương)</option>
+            <option value="dai">Truyện dài (20 chương)</option>
+          </select>
+        </label>
+        <label>Số từ / chương
+          <input id="f-words" type="number" value="2000" min="500" max="5000" step="100">
+        </label>
+      </div>
+      <button id="btn-create" class="primary">Tạo truyện</button>
+      <span id="create-msg" class="msg"></span>
+    </div>
+
+    <div class="card">
+      <h2>Dự án</h2>
+      <div class="row">
+        <select id="sel-project"></select>
+        <button id="btn-load">Mở</button>
+      </div>
+      <div id="project-view" class="hidden">
+        <h3 id="pv-title"></h3>
+        <p class="meta" id="pv-meta"></p>
+        <div class="row">
+          <button id="btn-export-md">Xuất .md</button>
+          <button id="btn-export-docx">Xuất .docx</button>
+          <span class="hint">Xuất tất cả chương đã viết (bản mới nhất mỗi chương).</span>
+        </div>
+
+        <h3>1. Premise</h3>
+        <div class="row">
+          <button id="btn-premise" class="primary">Tạo premise</button>
+          <button id="btn-premise-save">Lưu sửa</button>
+        </div>
+        <div class="grid2">
+          <label>Logline <textarea id="p-logline" rows="2"></textarea></label>
+          <label>Chủ đề <input id="p-chude" type="text"></label>
+          <label>Giọng văn <input id="p-giongvan" type="text"></label>
+          <label>Ngôi kể <input id="p-ngoike" type="text"></label>
+          <label class="wide">Tóm tắt <textarea id="p-tomtat" rows="3"></textarea></label>
+        </div>
+
+        <h3>2. Outline</h3>
+        <div class="row">
+          <button id="btn-outline" class="primary">Tạo outline</button>
+          <button id="btn-outline-save">Lưu sửa</button>
+        </div>
+        <p class="hint">Sửa trực tiếp JSON bên dưới rồi bấm "Lưu sửa" (giữ đúng cấu trúc).</p>
+        <textarea id="outline-json" rows="12" class="mono"></textarea>
+        <div id="outline-view"></div>
+
+        <h3>3. Story Bible</h3>
+        <div class="row">
+          <button id="btn-bible" class="primary">Tạo bible</button>
+          <button id="btn-bible-save">Lưu sửa</button>
+        </div>
+        <p class="hint">Cần premise + outline trước. Sửa trực tiếp JSON bên dưới rồi bấm "Lưu sửa".</p>
+        <textarea id="bible-json" rows="12" class="mono"></textarea>
+        <div id="bible-view"></div>
+
+        <h3>4. Viết chương</h3>
+        <div class="row">
+          <label>Chương
+            <select id="sel-chapter"></select>
+          </label>
+          <button id="btn-beats" class="primary">Tạo beat sheet</button>
+          <button id="btn-draft" class="primary">Viết chương này</button>
+          <button id="btn-next">Viết chương tiếp theo</button>
+        </div>
+        <div id="beats-view"></div>
+        <div id="draft-status" class="msg"></div>
+        <textarea id="draft-text" rows="20" class="mono"
+          placeholder="Nội dung chương sẽ hiện dần ở đây khi viết..."></textarea>
+        <p class="meta" id="draft-meta"></p>
+        <div class="row">
+          <button id="btn-edit">Biên tập chương</button>
+          <button id="btn-apply-edit" class="primary hidden">Áp dụng bản sửa</button>
+        </div>
+        <div id="edit-view"></div>
+        <h4>Lịch sử phiên bản</h4>
+        <div id="versions-view" class="meta"></div>
+
+        <h3>5. Đổi giọng văn</h3>
+        <p class="hint">Áp cho các chương viết mới hoặc viết lại sau này. Chương đã viết giữ nguyên.</p>
+        <div class="row">
+          <input id="f-newvoice" type="text" placeholder="vd: trầm lắng, trữ tình">
+          <button id="btn-voice">Đổi giọng văn</button>
+        </div>
+
+        <h3>6. Bộ nhớ truyện</h3>
+        <p class="hint">Tóm tắt tự động sau mỗi chương đã viết — chương sau dùng để viết tiếp cho khớp.</p>
+        <div id="memory-view" class="meta"></div>
+
+        <h3>Chi phí</h3>
+        <div id="cost-view" class="meta"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-caidat" class="hidden">
+    <div class="card">
+      <h2>Cài đặt — API key (giống TMP Studio)</h2>
+      <p class="hint">Key chỉ lưu trong file settings.json trên máy của bạn, không gửi đi đâu khác ngoài API của chính nhà cung cấp đó.</p>
+      <label>Nhà cung cấp mặc định
+        <select id="s-provider">
+          <option value="gemini">Gemini (miễn phí)</option>
+          <option value="deepseek">DeepSeek</option>
+        </select>
+      </label>
+      <label>Gemini API key <span id="s-gemini-has" class="badge"></span>
+        <input id="s-gemini-key" type="password" placeholder="Dán key Gemini vào đây" autocomplete="off">
+      </label>
+      <label>Model Gemini
+        <input id="s-gemini-model" type="text" value="gemini-3.5-flash-lite">
+      </label>
+      <label>DeepSeek API key <span id="s-deepseek-has" class="badge"></span>
+        <input id="s-deepseek-key" type="password" placeholder="Dán key DeepSeek vào đây" autocomplete="off">
+      </label>
+      <label>Model DeepSeek
+        <input id="s-deepseek-model" type="text" value="deepseek-flash">
+      </label>
+      <label>Temperature (0.0–1.0, càng cao càng sáng tạo)
+        <input id="s-temp" type="number" step="0.1" min="0" max="1" value="0.7">
+      </label>
+      <div class="row">
+        <button id="btn-save-settings" class="primary">Lưu cài đặt</button>
+        <button id="btn-test-key">Kiểm tra key</button>
+        <span id="settings-msg" class="msg"></span>
+      </div>
+      <p class="hint">Lấy key Gemini miễn phí tại <a href="https://aistudio.google.com" target="_blank" rel="noopener">Google AI Studio</a> (Get API key). Key DeepSeek tại <a href="https://platform.deepseek.com" target="_blank" rel="noopener">platform.deepseek.com</a> (API Keys).</p>
+    </div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

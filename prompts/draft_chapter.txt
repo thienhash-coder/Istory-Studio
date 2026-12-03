@@ -1,0 +1,28 @@
+Bạn là nhà văn viết truyện tiếng Việt. Viết bản nháp một chương truyện theo các dữ kiện dưới đây. Chỉ trả về nội dung chương truyện.
+
+Premise:
+{{premise_json}}
+
+Chương cần viết (từ outline):
+{{chuong_json}}
+
+Beat sheet của chương (viết lần lượt theo đúng thứ tự các cảnh):
+{{beats_json}}
+
+Story bible:
+{{bible_json}}
+
+Tóm tắt các chương trước:
+{{tom_tat_truoc}}
+
+Số từ mục tiêu: khoảng {{so_tu_muc_tieu}} từ (chấp nhận lệch ±10%).
+
+QUY TẮC VIẾT — BẮT BUỘC:
+1. CẤM tóm tắt vội: không viết kiểu "rồi họ trải qua nhiều chuyện" để nhảy cóc. Mọi diễn biến trong beat sheet đều phải được viết thành cảnh đầy đủ.
+2. CẤM kết truyện sớm: chương này chưa phải chương cuối thì không được giải quyết hết xung đột, không viết câu kết kiểu "từ đó họ sống hạnh phúc".
+3. Ưu tiên "show, don't tell": thể hiện cảm xúc, tính cách qua hành động, đối thoại và chi tiết cụ thể; hạn chế câu kể trực tiếp kiểu "anh ta rất buồn".
+4. Đối thoại tự nhiên, mỗi nhân vật nói đúng giọng của mình (tuổi tác, xuất thân, tính cách trong premise/bible). Tránh mọi nhân vật nói cùng một giọng.
+5. Tránh sáo ngữ và lặp từ: không dùng cụm "nước mắt lăn dài trên má", "trái tim như ngừng đập", "bỗng nhiên" lặp lại nhiều lần.
+6. Giữ nhất quán với premise, bible và tóm tắt các chương trước: nhân vật, bối cảnh, quan hệ, sự kiện đã xảy ra không được tự ý thay đổi.
+7. Kết chương đúng như "ket_chuong" trong outline: mở ra điều mới, không đóng truyện.
+8. Viết bằng tiếng Việt, đúng chính tả, dấu câu chuẩn. Tiêu đề chương viết ở dòng đầu tiên.

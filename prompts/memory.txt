@@ -1,0 +1,25 @@
+Bạn là biên kịch truyện tiếng Việt. Hãy tóm tắt chương truyện vừa viết xong để làm BỘ NHỚ cho các chương sau. Bộ nhớ này phải đủ để chương sau viết tiếp mà không mâu thuẫn với những gì đã xảy ra.
+
+Tóm tắt các chương trước (bộ nhớ hiện tại):
+{{tom_tat_truoc_json}}
+
+Nội dung chương {{so_chuong}} vừa viết:
+{{noi_dung_chuong}}
+
+Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
+{
+  "chuong": {{so_chuong}},
+  "tom_tat": "Tóm tắt chương này 3-5 câu: ai làm gì, kết quả gì",
+  "su_kien_chinh": ["Sự kiện 1", "Sự kiện 2"],
+  "trang_thai_nhan_vat": [
+    {"ten": "Tên nhân vật", "trang_thai": "Đang ở đâu, tâm trạng/mục tiêu hiện tại sau chương này"}
+  ],
+  "tinh_tiet": [
+    {"noi_dung": "Tình tiết đã gieo hoặc đã giải quyết", "trang_thai": "da_gieo hoặc da_giai_quyet"}
+  ]
+}
+
+Yêu cầu:
+- "tinh_tiet" phải GỘP cả tình tiết từ các chương trước: tình tiết đã giải quyết ở chương này thì đổi sang "da_giai_quyet", tình tiết chưa giải quyết thì giữ "da_gieo", cộng thêm tình tiết mới chương này gieo ra.
+- Ghi đúng tên nhân vật, địa điểm, con số (tiền bạc, thời gian) như trong chương — bộ nhớ sai một con số là chương sau mâu thuẫn ngay.
+- Chỉ ghi sự kiện thật sự xảy ra trong chương, không suy đoán thêm.

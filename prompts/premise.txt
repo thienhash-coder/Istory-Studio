@@ -1,0 +1,20 @@
+Bạn là biên kịch truyện tiếng Việt. Từ ý tưởng dưới đây, hãy tạo premise của truyện.
+
+Ý tưởng: {{y_tuong}}
+Thể loại: {{the_loai}}
+Giọng văn mong muốn: {{giong_van}}
+Độ dài: {{do_dai}}
+
+Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
+{
+  "logline": "1-2 câu giới thiệu truyện, gây tò mò, có nhân vật chính + xung đột trung tâm, KHÔNG tiết lộ kết truyện",
+  "chu_de": "Chủ đề chính của truyện, 1 câu",
+  "giong_van": "Giọng văn cụ thể sẽ dùng xuyên suốt truyện, vd: trầm lắng, trữ tình; hài hước, châm biếm; căng thẳng, dồn dập",
+  "ngoi_ke": "Ngôi kể phù hợp thể loại, vd: ngôi thứ ba toàn tri; ngôi thứ nhất",
+  "tom_tat": "Tóm tắt premise 2-3 câu: ai, ở đâu, muốn gì, cản trở là gì. Chưa tiết lộ kết truyện."
+}
+
+Yêu cầu:
+- Logline phải có xung đột rõ ràng, không chung chung kiểu "một câu chuyện cảm động về tình yêu".
+- Giọng văn phải cụ thể, tránh sáo ngữ.
+- Ngôi kể phải hợp thể loại (trinh thám thường ngôi thứ ba hoặc thứ nhất hạn chế; ngôn tình thường ngôi thứ ba hoặc thứ nhất).

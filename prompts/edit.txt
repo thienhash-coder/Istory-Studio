@@ -1,0 +1,31 @@
+Bạn là biên tập viên truyện tiếng Việt khó tính. Hãy đọc chương truyện dưới đây và kiểm tra 3 loại vấn đề, rồi viết lại chương nếu cần.
+
+Story Bible:
+{{bible_json}}
+
+Tóm tắt các chương trước:
+{{tom_tat_truoc}}
+
+Outline của chương này:
+{{chuong_json}}
+
+Nội dung chương cần biên tập:
+{{noi_dung_chuong}}
+
+Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
+{
+  "van_de": [
+    {"loai": "mau_thuan | lap_tu | lech_giong | khac",
+     "mo_ta": "Mô tả vấn đề cụ thể, vd: 'Chương 2 nói Vàng sợ nước nhưng chương này Vàng bơi qua sông'",
+     "vi_tri": "Đoạn văn/câu gặp vấn đề"}
+  ],
+  "ban_sua": "Toàn bộ chương sau khi sửa. Nếu không có vấn đề thì giữ nguyên nội dung gốc.",
+  "tom_tat_sua": "Đã sửa những gì, 1-2 câu (ghi 'Không cần sửa' nếu không có vấn đề)."
+}
+
+Yêu cầu kiểm tra:
+1. MÂU THUẪN: tên nhân vật, địa điểm, thời gian, con số, quan hệ, sự kiện — đối chiếu với bible và tóm tắt các chương trước. Nhân vật làm trái tính cách trong bible cũng tính là mâu thuẫn.
+2. LẶP TỪ: từ/cụm lặp lại nhiều lần trong chương (vd: "bỗng nhiên" 5 lần, cùng một tính từ miêu tả lặp đi lặp lại).
+3. LỆCH GIỌNG: đoạn văn nào không đúng giọng văn trong premise/bible, nhân vật nào nói sai cách nói của mình.
+4. Khi sửa: chỉ sửa chỗ có vấn đề, giữ nguyên các đoạn đã tốt, giữ nguyên diễn biến và kết chương trong outline, giữ số từ gần bằng bản gốc (±10%).
+5. Không bịa thêm tình tiết mới khi sửa.

@@ -1,0 +1,39 @@
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  margin: 0; background: #f6f4ef; color: #222; }
+header { background: #2d2a26; color: #fff; padding: 16px 24px; }
+header h1 { margin: 0; font-size: 22px; }
+header .ver { font-size: 13px; color: #d8c9a3; font-weight: normal; }
+header .sub { margin: 4px 0 0; color: #cfc8bd; font-size: 14px; }
+nav { display: flex; gap: 8px; padding: 12px 24px 0; }
+nav button { border: 1px solid #ccc; background: #fff; padding: 8px 16px;
+  border-radius: 8px 8px 0 0; cursor: pointer; font-size: 15px; }
+nav button.active { background: #2d2a26; color: #fff; border-color: #2d2a26; }
+main { padding: 16px 24px 40px; max-width: 980px; }
+.card { background: #fff; border: 1px solid #e2ddd2; border-radius: 10px;
+  padding: 18px; margin-bottom: 16px; }
+.card h2 { margin-top: 0; font-size: 18px; }
+.card h3 { margin: 22px 0 8px; font-size: 16px; }
+label { display: block; margin: 10px 0; font-size: 14px; font-weight: 600; }
+input[type="text"], input[type="password"], input[type="number"],
+select, textarea { display: block; width: 100%; margin-top: 4px;
+  padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px;
+  font-size: 14px; box-sizing: border-box; font-family: inherit; }
+textarea.mono, .mono { font-family: Consolas, "Courier New", monospace;
+  font-size: 13px; }
+.row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.row > * { flex: 1; min-width: 140px; }
+.row button { flex: 0 0 auto; }
+button { padding: 9px 16px; border: 1px solid #999; border-radius: 6px;
+  background: #fff; cursor: pointer; font-size: 14px; }
+button.primary { background: #2d2a26; color: #fff; border-color: #2d2a26; }
+button:disabled { opacity: 0.55; cursor: wait; }
+.msg { color: #8a6d1b; font-size: 14px; margin-left: 8px; }
+.hint { color: #666; font-size: 13px; }
+.meta { color: #555; font-size: 13px; }
+.badge { font-size: 12px; color: #2e7d32; font-weight: normal; }
+.chapter { background: #faf8f3; border: 1px solid #e8e2d5; border-radius: 8px;
+  padding: 10px 12px; margin: 8px 0; font-size: 14px; line-height: 1.5; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.grid2 .wide { grid-column: 1 / -1; }
+.hidden { display: none; }
+a { color: #1a5fb4; }

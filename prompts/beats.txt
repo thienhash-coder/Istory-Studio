@@ -1,0 +1,29 @@
+Bạn là biên kịch truyện tiếng Việt. Chia chương dưới đây thành beat sheet 5-10 cảnh.
+
+Premise:
+{{premise_json}}
+
+Chương cần chia cảnh:
+{{chuong_json}}
+
+Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
+{
+  "chuong": 1,
+  "tieu_de_chuong": "Tiêu đề chương",
+  "canh": [
+    {
+      "so_canh": 1,
+      "tieu_de": "Tiêu đề cảnh, ngắn gọn",
+      "muc_tieu": "Cảnh này cần đạt được điều gì",
+      "dien_bien": "Diễn biến chính của cảnh, 2-4 câu: ai, ở đâu, làm gì, cảm xúc/thay đổi gì",
+      "nhan_vat": ["Tên nhân vật 1", "Tên nhân vật 2"]
+    }
+  ]
+}
+
+Yêu cầu:
+- 5-10 cảnh, mỗi cảnh là một đơn vị không gian-thời gian rõ ràng (đổi chỗ hoặc đổi thời điểm thì sang cảnh mới).
+- Cảnh nối tiếp nhau hợp lý, có nhịp nhanh chậm xen kẽ: cảnh hành động/căng thẳng xen cảnh lắng đọng.
+- Cảnh cuối của chương phải khớp với "ket_chuong" trong outline của chương.
+- Mỗi cảnh có mục tiêu riêng, không có cảnh "cho có".
+- Giữ nhất quán với premise và outline chương.

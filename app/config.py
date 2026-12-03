@@ -1,0 +1,130 @@
+"""Cài đặt lưu CỤC BỘ trên máy người dùng (mẫu theo TMP Studio).
+
+API key (Gemini / DeepSeek) do người dùng nhập trong giao diện web (mục
+Cài đặt) và chỉ lưu trong file settings.json ngay trong thư mục dự án —
+không gửi đi đâu khác ngoài API của chính nhà cung cấp đó, không ghi vào
+log, không hiện lại trong API trả về (chỉ trả về "đã lưu hay chưa").
+
+Thứ tự ưu tiên khi lấy key/model: tham số truyền vào hàm > biến môi
+trường (TRUYEN_*) > file settings.json.
+"""
+from __future__ import annotations
+
+import json
+import os
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Cho phép test trỏ settings/db sang file tạm (tránh làm bẩn thư mục tool).
+SETTINGS_FILE = os.environ.get(
+    "TRUYEN_SETTINGS_FILE", os.path.join(BASE_DIR, "settings.json"))
+DB_PATH = os.environ.get(
+    "TRUYEN_DB_PATH", os.path.join(BASE_DIR, "truyen.db"))
+
+DEFAULTS = {
+    "provider": "gemini",
+    "gemini_api_key": "",
+    "deepseek_api_key": "",
+    "gemini_model": "gemini-3.5-flash-lite",
+    "deepseek_model": "deepseek-flash",
+    "temperature": "0.7",
+    "host": "127.0.0.1",
+    "port": "8000",
+}
+
+ENV_KEYS = {
+    "provider": "TRUYEN_PROVIDER",
+    "gemini_api_key": "TRUYEN_GEMINI_API_KEY",
+    "deepseek_api_key": "TRUYEN_DEEPSEEK_API_KEY",
+    "gemini_model": "TRUYEN_GEMINI_MODEL",
+    "deepseek_model": "TRUYEN_DEEPSEEK_MODEL",
+    "temperature": "TRUYEN_TEMPERATURE",
+    "host": "TRUYEN_HOST",
+    "port": "TRUYEN_PORT",
+}
+
+PROVIDERS = {
+    "gemini": {"label": "Gemini"},
+    "deepseek": {"label": "DeepSeek"},
+}
+
+
+def load_settings() -> dict:
+    """Đọc settings.json (thiếu file thì trả về mặc định)."""
+    data = dict(DEFAULTS)
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            stored = json.load(f)
+        for key in DEFAULTS:
+            if key in stored and isinstance(stored[key], str):
+                data[key] = stored[key]
+    except (FileNotFoundError, ValueError):
+        pass
+    return data
+
+
+def save_settings(patch: dict) -> dict:
+    """Ghi đè từng trường trong settings.json. Trả về bản công khai
+    (không chứa giá trị key). Chỉ nhận các key đã biết."""
+    data = load_settings()
+    for key in DEFAULTS:
+        if key in patch and isinstance(patch[key], str):
+            data[key] = patch[key].strip()
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    return public_settings()
+
+
+def _value(name: str, explicit: str | None = None) -> str:
+    """Giá trị cài đặt: explicit > biến môi trường > settings.json."""
+    if explicit:
+        return explicit.strip()
+    env_name = ENV_KEYS.get(name)
+    if env_name and os.environ.get(env_name):
+        return os.environ[env_name].strip()
+    return load_settings().get(name, DEFAULTS.get(name, ""))
+
+
+def get_key(provider: str, explicit: str | None = None) -> str:
+    """API key cho provider (chuỗi rỗng nếu chưa có). KHÔNG log giá trị này."""
+    name = {"gemini": "gemini_api_key",
+            "deepseek": "deepseek_api_key"}.get(provider)
+    if not name:
+        return ""
+    return _value(name, explicit)
+
+
+def model_for(provider: str, explicit: str | None = None) -> str:
+    name = {"gemini": "gemini_model",
+            "deepseek": "deepseek_model"}.get(provider)
+    if not name:
+        return ""
+    return _value(name, explicit) or DEFAULTS[name]
+
+
+def temperature() -> float:
+    try:
+        return float(_value("temperature") or 0.7)
+    except ValueError:
+        return 0.7
+
+
+def has_key(provider: str) -> bool:
+    return bool(get_key(provider))
+
+
+def public_settings() -> dict:
+    """Bản cài đặt trả về cho UI: KHÔNG chứa key, chỉ báo đã lưu hay chưa."""
+    data = load_settings()
+    return {
+        "provider": data["provider"],
+        "gemini_model": data["gemini_model"],
+        "deepseek_model": data["deepseek_model"],
+        "temperature": data["temperature"],
+        "host": data["host"],
+        "port": data["port"],
+        "has_key": {
+            "gemini": bool(_value("gemini_api_key")),
+            "deepseek": bool(_value("deepseek_api_key")),
+        },
+    }
