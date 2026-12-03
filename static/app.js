@@ -292,6 +292,8 @@ function handleDraftEvent(event, number, state) {
     $("draft-warning").textContent = event.warning;
   } else if (event.memory) {
     $("draft-status").textContent = `Đã cập nhật bộ nhớ chương ${number}.`;
+  } else if (event.memory_skipped) {
+    $("draft-status").textContent = event.memory_skipped;
   } else if (event.memory_error) {
     $("draft-status").textContent = `Chương đã lưu, nhưng cập nhật bộ nhớ lỗi: ${event.memory_error}`;
   } else if (event.done) {

@@ -112,6 +112,22 @@ function testWarningNotOverwritten() {
   check("sự kiện done vẫn cập nhật ô trạng thái như cũ",
         (elements["draft-status"] || {}).textContent === "",
         `(${(elements["draft-status"] || {}).textContent})`);
+  // Mục 2b: sự kiện memory_skipped báo ở ô trạng thái, không xóa cảnh báo.
+  const state2 = { finalText: "" };
+  sandbox.handleDraftEvent(
+    { warning: "Cảnh báo: chương bị cắt cụt do vượt giới hạn token." },
+    1, state2);
+  sandbox.handleDraftEvent(
+    { memory_skipped: "Chương bị cắt cụt nên chưa cập nhật bộ nhớ." },
+    1, state2);
+  check("sự kiện memory_skipped không ghi đè cảnh báo cắt cụt",
+        (elements["draft-warning"] || {}).textContent
+          .includes("cắt cụt"),
+        `(${(elements["draft-warning"] || {}).textContent})`);
+  check("sự kiện memory_skipped báo ở ô trạng thái",
+        (elements["draft-status"] || {}).textContent
+          .includes("chưa cập nhật bộ nhớ"),
+        `(${(elements["draft-status"] || {}).textContent})`);
 }
 
 async function main() {

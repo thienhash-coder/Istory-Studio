@@ -345,6 +345,7 @@ async def draft_chapter(project_id: int, number: int,
 
     async def event_stream():
         done_text = ""
+        truncated = False
         try:
             client = get_client(project["provider"])
             async for event in draft_mod.draft_chapter_stream(
@@ -355,6 +356,7 @@ async def draft_chapter(project_id: int, number: int,
                 if "done" in event:
                     done = event["done"]
                     done_text = done["text"]
+                    truncated = done.get("truncated", False)
                     chapter_id = db.save_chapter(
                         None, project_id, number, chapter.tieu_de,
                         json.dumps(sheet.model_dump(), ensure_ascii=False),
@@ -367,6 +369,15 @@ async def draft_chapter(project_id: int, number: int,
             else:
                 message = str(exc)[:500]
             payload = json.dumps({"error": message}, ensure_ascii=False)
+            yield f"data: {payload}\n\n"
+            return
+        # Bản cụt không tóm tắt vào bộ nhớ: chương sau mà tin vào bản
+        # cụt thì sẽ viết sai mạch truyện. Báo rõ để người dùng viết lại.
+        if done_text and truncated:
+            payload = json.dumps(
+                {"memory_skipped": "Chương bị cắt cụt nên chưa cập nhật "
+                 "bộ nhớ — hãy giảm số từ mục tiêu hoặc chia chương nhỏ "
+                 "hơn rồi viết lại chương này."}, ensure_ascii=False)
             yield f"data: {payload}\n\n"
             return
         # Viết xong: tự cập nhật bộ nhớ (bước 6) để chương sau dùng.

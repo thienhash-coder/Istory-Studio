@@ -101,10 +101,14 @@ async def draft_chapter_stream(
                       event["done"]["completion_tokens"])
 
     word_count = count_words(text)
-    if _within_range(word_count, target_words):
+    if truncated or _within_range(word_count, target_words):
+        # Bị cắt cụt thì KHÔNG gọi lại bước sửa độ dài: bản cụt thường
+        # lệch số từ nên viết lại "mở rộng thêm" chỉ tốn gấp đôi chi phí
+        # mà vẫn bị cắt lại — chỉ cảnh báo để người dùng viết lại.
         yield {"done": {"text": text, "word_count": word_count,
                         "target_words": target_words,
-                        "in_range": True, "repaired": False,
+                        "in_range": _within_range(word_count, target_words),
+                        "repaired": False,
                         "truncated": truncated}}
         if truncated:
             yield {"warning": _TRUNCATED_WARNING}
