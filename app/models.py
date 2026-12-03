@@ -6,6 +6,8 @@ gọi lại, tối đa 3 lần.
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -115,10 +117,22 @@ class ChapterSummary(BaseModel):
 
 
 class MauThuan(BaseModel):
-    """Một mâu thuẫn giữa outline và bible (bước đối chiếu)."""
-    chi_tiet_outline: str = Field(description="Chi tiết trong outline")
+    """Một mâu thuẫn phát hiện khi đối chiếu (bước đối chiếu).
+
+    Hai trường chi tiết giữ nguyên tên cũ để báo cáo cũ vẫn đọc được:
+    "chi_tiet_outline" là chi tiết thứ nhất — outline (loai
+    outline_bible), một chi tiết trong bible (bible_noi_bo), hoặc
+    premise (bible_premise); "chi_tiet_bible" luôn là chi tiết trong
+    bible trái với nó."""
+    loai: Literal["outline_bible", "bible_noi_bo",
+                  "bible_premise"] = Field(
+        default="outline_bible",
+        description="outline_bible: outline trái bible; bible_noi_bo: "
+                    "hai chi tiết trong bible trái nhau; bible_premise: "
+                    "bible trái premise")
+    chi_tiet_outline: str = Field(description="Chi tiết thứ nhất")
     chi_tiet_bible: str = Field(
-        description="Chi tiết trong bible trái với outline")
+        description="Chi tiết trong bible trái với chi tiết thứ nhất")
     mo_ta: str = Field(
         description="Hai chi tiết mâu thuẫn nhau như thế nào")
 

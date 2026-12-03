@@ -66,6 +66,43 @@ FAKE_BEATS_CH2 = {
         for i in range(1, 6)
     ],
 }
+FAKE_BIBLE = {
+    "nhan_vat": [
+        {"ten": "Gô", "vai_tro": "nhân vật chính",
+         "tinh_cach": "Kiêu ngạo nhưng tốt bụng",
+         "muc_tieu": "Được cả làng công nhận",
+         "cach_noi": "Nói to, dùng từ khoe khoang", "ghi_chu": "Gà trống đỏ"},
+        {"ten": "Vàng", "vai_tro": "nhân vật chính",
+         "tinh_cach": "Lười biếng nhưng trung thành",
+         "muc_tieu": "Được ngủ yên",
+         "cach_noi": "Nói ngắn, ngáp dài", "ghi_chu": "Chó vàng hay ngủ gật"},
+    ],
+    "boi_canh": "Làng quê Việt Nam, sân nhà bà Tư",
+    "quy_tac_the_gioi": ["Cáo chỉ ra ngoài vào ban đêm"],
+    "phong_cach_ke": "Hài hước, ấm áp",
+}
+FAKE_CROSSCHECK_3TYPES = {
+    "mau_thuan": [
+        {"loai": "outline_bible",
+         "chi_tiet_outline": "Chương 2: Vàng bơi qua sông cứu Gô",
+         "chi_tiet_bible": "Vàng sợ nước, không dám xuống sông",
+         "mo_ta": "Outline cho Vàng bơi qua sông nhưng bible nói "
+                   "Vàng sợ nước."},
+        {"loai": "bible_noi_bo",
+         "chi_tiet_outline":
+             "Bible: Gô là gà trống duy nhất trong làng biết gáy",
+         "chi_tiet_bible":
+             "Bible: Gà trống nhà hàng xóm gáy mỗi sáng",
+         "mo_ta": "Bible vừa nói Gô là gà trống duy nhất biết gáy, "
+                   "vừa nói gà hàng xóm gáy mỗi sáng."},
+        {"loai": "bible_premise",
+         "chi_tiet_outline":
+             "Premise: Gô là gà trống kiêu ngạo, thích khoe khoang",
+         "chi_tiet_bible": "Bible: Gô nhút nhát, không dám nói to",
+         "mo_ta": "Premise nói Gô kiêu ngạo thích khoe khoang nhưng "
+                   "bible ghi Gô nhút nhát, không dám nói to."},
+    ],
+}
 FAKE_EDIT = {
     "van_de": [
         {"loai": "lap_tu", "mo_ta": "Cụm 'bỗng nhiên' lặp 3 lần",
@@ -332,12 +369,95 @@ def test_item4_draft_endpoint_passes_later_chapters() -> None:
           "Tiếng gáy lúc rạng sáng" not in client.last_stream_user)
 
 
+class Crosscheck3TypesClient:
+    """Client giả trả báo cáo đối chiếu có mâu thuẫn cả ba loại."""
+
+    provider = "fake"
+    model = "fake-model"
+
+    async def generate(self, system, user, expect_json=False,
+                       temperature=0.7):
+        return LLMResult(
+            text=json.dumps(FAKE_CROSSCHECK_3TYPES, ensure_ascii=False),
+            prompt_tokens=10, completion_tokens=10, model=self.model)
+
+    async def generate_stream(self, system, user, temperature=0.7):
+        yield {"usage": {"prompt_tokens": 5, "completion_tokens": 5}}
+
+
+async def test_item5_crosscheck_three_types() -> None:
+    """Mục 5: đối chiếu bắt cả ba loại mâu thuẫn — outline với bible,
+    nội bộ bible, bible với premise — và validate đúng từng loại;
+    báo cáo cũ thiếu loai vẫn validate với mặc định outline_bible."""
+    from app.models import Bible, CrossCheckReport, MauThuan, Outline, Premise  # noqa: E402
+    from app.pipeline import crosscheck as crosscheck_mod  # noqa: E402
+
+    premise = Premise.model_validate(FAKE_PREMISE)
+    outline = Outline.model_validate(FAKE_OUTLINE)
+    bible = Bible.model_validate(FAKE_BIBLE)
+    report = await crosscheck_mod.run_crosscheck(
+        Crosscheck3TypesClient(), None, 1, premise, outline, bible)
+    check("crosscheck trả về CrossCheckReport",
+          isinstance(report, CrossCheckReport))
+    check("crosscheck tìm được đúng 3 mâu thuẫn, đủ ba loại",
+          len(report.mau_thuan) == 3, f"({report.mau_thuan})")
+    check("loai của từng mâu thuẫn đúng thứ tự",
+          [m.loai for m in report.mau_thuan] == [
+              "outline_bible", "bible_noi_bo", "bible_premise"],
+          f"({[m.loai for m in report.mau_thuan]})")
+    check("mâu thuẫn nội bộ bible giữ đúng hai chi tiết bible",
+          "duy nhất trong làng biết gáy"
+          in report.mau_thuan[1].chi_tiet_outline
+          and "hàng xóm gáy" in report.mau_thuan[1].chi_tiet_bible)
+    check("mâu thuẫn bible với premise giữ đúng chi tiết premise",
+          "kiêu ngạo" in report.mau_thuan[2].chi_tiet_outline
+          and "nhút nhát" in report.mau_thuan[2].chi_tiet_bible)
+    old = MauThuan.model_validate({
+        "chi_tiet_outline": "Chương 2: Vàng bơi qua sông",
+        "chi_tiet_bible": "Vàng sợ nước", "mo_ta": "Trái nhau."})
+    check("báo cáo cũ thiếu loai vẫn validate, mặc định outline_bible",
+          old.loai == "outline_bible", f"({old.loai})")
+    try:
+        MauThuan.model_validate({
+            "loai": "khac", "chi_tiet_outline": "a",
+            "chi_tiet_bible": "b", "mo_ta": "c"})
+        check("loai không thuộc ba giá trị bị từ chối", False)
+    except Exception:
+        check("loai không thuộc ba giá trị bị từ chối", True)
+
+
+def test_item5_crosscheck_endpoint_three_types() -> None:
+    """Mục 5: endpoint POST /crosscheck trả đủ ba loại mâu thuẫn."""
+    from fastapi.testclient import TestClient  # noqa: E402
+    from app import main as main_mod  # noqa: E402
+
+    project_id = make_project()
+    db.update_project_json(config.DB_PATH, project_id, "bible_json",
+                           FAKE_BIBLE)
+    real_get_client = main_mod.get_client
+    main_mod.get_client = lambda provider: Crosscheck3TypesClient()
+    try:
+        with TestClient(main_mod.app) as client:
+            res = client.post(f"/api/projects/{project_id}/crosscheck")
+            check("crosscheck trả 200",
+                  res.status_code == 200, f"({res.status_code})")
+            body = res.json()
+    finally:
+        main_mod.get_client = real_get_client
+    check("endpoint trả đủ ba loại mâu thuẫn",
+          [m.get("loai") for m in body.get("mau_thuan", [])] == [
+              "outline_bible", "bible_noi_bo", "bible_premise"],
+          f"({body})")
+
+
 def main() -> None:
     test_item2_draft_memory_event_has_contradictions()
     test_item3_only_latest_end_state()
     asyncio.run(test_item4_draft_receives_later_chapters())
     asyncio.run(test_item4_edit_receives_later_chapters())
     test_item4_draft_endpoint_passes_later_chapters()
+    asyncio.run(test_item5_crosscheck_three_types())
+    test_item5_crosscheck_endpoint_three_types()
     print("\nTất cả test v0.3.1 đều đạt.")
 
 

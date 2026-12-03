@@ -789,6 +789,49 @@ async function testLoadChapterShowsMemoryWarning() {
   projectSummaries = [];
 }
 
+function testRenderCrosscheckGroupsByType() {
+  // Mục 5 (v0.3.1): danh sách mâu thuẫn nhóm theo loại với nhãn riêng
+  // từng loại; báo cáo cũ không có loai thì về nhóm outline_bible.
+  check("tìm được hàm renderCrosscheck trong app.js",
+        typeof sandbox.renderCrosscheck === "function");
+  if (typeof sandbox.renderCrosscheck !== "function") return;
+  sandbox.renderCrosscheck({ mau_thuan: [
+    { loai: "bible_premise", chi_tiet_outline: "Premise: Gô kiêu ngạo",
+      chi_tiet_bible: "Bible: Gô nhút nhát", mo_ta: "Trái tính cách." },
+    { loai: "outline_bible",
+      chi_tiet_outline: "Chương 2: Vàng bơi qua sông",
+      chi_tiet_bible: "Vàng sợ nước", mo_ta: "Trái nhau." },
+    { loai: "bible_noi_bo",
+      chi_tiet_outline: "Bible: Gô duy nhất biết gáy",
+      chi_tiet_bible: "Bible: Gà hàng xóm gáy mỗi sáng",
+      mo_ta: "Trái nhau." },
+    { chi_tiet_outline: "Chương 3: Gô bay qua sông",
+      chi_tiet_bible: "Gô không biết bay", mo_ta: "Báo cáo cũ." },
+  ]});
+  const view = (elements["crosscheck-view"] || {}).innerHTML || "";
+  check("nhóm mâu thuẫn outline với bible có tiêu đề riêng",
+        view.includes("Mâu thuẫn outline với bible"));
+  check("nhóm mâu thuẫn nội bộ bible có tiêu đề riêng",
+        view.includes("Mâu thuẫn nội bộ bible"));
+  check("nhóm mâu thuẫn bible với premise có tiêu đề riêng",
+        view.includes("Mâu thuẫn bible với premise"));
+  check("nhóm nội bộ bible dùng nhãn Bible (1)/Bible (2)",
+        view.includes("Bible (1):") && view.includes("Bible (2):"));
+  check("nhóm bible với premise dùng nhãn Premise:/Bible:",
+        view.includes("Premise:") && view.includes("Bible:"));
+  check("mâu thuẫn không có loai về nhóm outline với bible",
+        view.includes("Gô bay qua sông"));
+  check("thứ tự nhóm: outline_bible, bible_noi_bo, bible_premise",
+        view.indexOf("Mâu thuẫn outline với bible")
+          < view.indexOf("Mâu thuẫn nội bộ bible")
+          && view.indexOf("Mâu thuẫn nội bộ bible")
+          < view.indexOf("Mâu thuẫn bible với premise"));
+  sandbox.renderCrosscheck({ mau_thuan: [] });
+  check("không có mâu thuẫn thì báo nhất quán",
+        (elements["crosscheck-view"] || {}).innerHTML
+          .includes("Không tìm thấy mâu thuẫn"));
+}
+
 async function main() {
   vm.runInContext(src, sandbox);
   // Chờ hai lần gọi API lúc nạp trang (danh sách truyện, cài đặt) xong.
@@ -809,6 +852,7 @@ async function main() {
   testRenderMemoryShowsContradictions();
   await testRefreshMemoryShowsWarning();
   await testLoadChapterShowsMemoryWarning();
+  testRenderCrosscheckGroupsByType();
   if (failures) process.exit(1);
   console.log("\nTất cả kiểm tra app.js đều đạt.");
 }

@@ -343,11 +343,22 @@ function renderCrosscheck(report) {
     view.innerHTML = "<p><b>Không tìm thấy mâu thuẫn nào.</b> Outline và bible nhất quán, có thể viết chương.</p>";
     return;
   }
-  view.innerHTML =
-    `<p><b>Tìm thấy ${list.length} mâu thuẫn — sửa outline/bible rồi chạy đối chiếu lại trước khi viết chương:</b></p>` +
-    list.map((m) =>
-      `<div class="chapter"><b>Outline:</b> ${esc(m.chi_tiet_outline)}<br>` +
-      `<b>Bible:</b> ${esc(m.chi_tiet_bible)}<br>${esc(m.mo_ta)}</div>`).join("");
+  // Nhóm theo loại mâu thuẫn (mục 5 đợt v0.3.1): báo cáo cũ không có
+  // trường loai thì về nhóm outline_bible (mặc định của model).
+  const groups = [
+    ["outline_bible", "Mâu thuẫn outline với bible", "Outline:", "Bible:"],
+    ["bible_noi_bo", "Mâu thuẫn nội bộ bible", "Bible (1):", "Bible (2):"],
+    ["bible_premise", "Mâu thuẫn bible với premise", "Premise:", "Bible:"],
+  ];
+  let html = `<p><b>Tìm thấy ${list.length} mâu thuẫn — sửa outline/bible rồi chạy đối chiếu lại trước khi viết chương:</b></p>`;
+  for (const [loai, heading, labelA, labelB] of groups) {
+    const items = list.filter((m) => (m.loai || "outline_bible") === loai);
+    if (!items.length) continue;
+    html += `<h4>${heading} (${items.length})</h4>` + items.map((m) =>
+      `<div class="chapter"><b>${labelA}</b> ${esc(m.chi_tiet_outline)}<br>` +
+      `<b>${labelB}</b> ${esc(m.chi_tiet_bible)}<br>${esc(m.mo_ta)}</div>`).join("");
+  }
+  view.innerHTML = html;
 }
 
 // --- Beats + viết chương (streaming) ---

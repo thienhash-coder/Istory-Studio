@@ -1,4 +1,4 @@
-Bạn là biên kịch truyện tiếng Việt. Hãy ĐỐI CHIẾU outline với Story Bible vừa lập: tìm mọi chỗ outline viết một đằng, bible quy định một nẻo. Việc này làm NGAY sau khi tạo bible, để sửa trước khi viết chương — chương viết rồi mới phát hiện thì phải viết lại.
+Bạn là biên kịch truyện tiếng Việt. Hãy ĐỐI CHIẾU outline, Story Bible và premise vừa lập: tìm mọi chỗ mâu thuẫn nhau. Việc này làm NGAY sau khi tạo bible, để sửa trước khi viết chương — chương viết rồi mới phát hiện thì phải viết lại.
 
 Premise:
 {{premise_json}}
@@ -13,15 +13,23 @@ Trả về JSON đúng cấu trúc sau, chỉ JSON thuần:
 {
   "mau_thuan": [
     {
-      "chi_tiet_outline": "Chi tiết trong outline, vd: 'Chương 2: Vàng bơi qua sông cứu Gô'",
-      "chi_tiet_bible": "Chi tiết trong bible trái với nó, vd: 'Vàng sợ nước, không dám xuống sông'",
+      "loai": "outline_bible | bible_noi_bo | bible_premise",
+      "chi_tiet_outline": "Chi tiết thứ nhất, vd: 'Chương 2: Vàng bơi qua sông cứu Gô'",
+      "chi_tiet_bible": "Chi tiết thứ hai trong bible trái với nó, vd: 'Vàng sợ nước, không dám xuống sông'",
       "mo_ta": "Hai chi tiết mâu thuẫn nhau như thế nào, vd: 'Outline cho Vàng bơi qua sông nhưng bible nói Vàng sợ nước.'"
     }
   ]
 }
 
+Ba loại mâu thuẫn cần tìm ("loai" chỉ nhận đúng một trong ba giá trị):
+- outline_bible: một chi tiết trong outline trái với một chi tiết trong bible. "chi_tiet_outline" ghi chi tiết outline, "chi_tiet_bible" ghi chi tiết bible.
+- bible_noi_bo: hai chi tiết TRONG bible trái nhau (vd bible vừa nói nhân vật là người duy nhất biết một kỹ năng, vừa nói một nhân vật khác cũng biết kỹ năng đó). "chi_tiet_outline" ghi chi tiết bible thứ nhất, "chi_tiet_bible" ghi chi tiết bible thứ hai.
+- bible_premise: một chi tiết trong bible trái với premise (logline, chủ đề, giọng văn, ngôi kể). "chi_tiet_outline" ghi chi tiết premise, "chi_tiet_bible" ghi chi tiết bible.
+
 Yêu cầu:
 - So sánh từng chương trong outline với nhân vật, bối cảnh, quy tắc thế giới trong bible: tính cách, cách nói, mục tiêu nhân vật; bối cảnh, địa hình, khoảng cách; quy tắc thế giới; trang bị, mốc thời gian, cách xưng hô.
-- Chỉ ghi mâu thuẫn THẬT SỰ: chi tiết A trong outline không thể đồng thời đúng với chi tiết B trong bible. Không ghi "mâu thuẫn" vì diễn đạt khác chữ nhưng cùng một ý.
+- So sánh các chi tiết trong bible với nhau: tính cách nhân vật có nhất quán ở mọi chỗ không, bối cảnh và quy tắc thế giới có chỗ nào tự trái nhau không.
+- So sánh bible với premise: tính cách, mục tiêu nhân vật trong bible có đúng logline và chủ đề không, giọng văn trong bible có đúng giọng văn premise không, ngôi kể có nhất quán không.
+- Chỉ ghi mâu thuẫn THẬT SỰ: chi tiết A không thể đồng thời đúng với chi tiết B. Không ghi "mâu thuẫn" vì diễn đạt khác chữ nhưng cùng một ý.
 - Ghi đúng nguyên văn chi tiết hai bên (tên nhân vật, địa điểm, con số) — không paraphrase.
 - Nếu không có mâu thuẫn nào thì trả "mau_thuan": [].
